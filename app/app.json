@@ -55,7 +55,8 @@
           "backgroundColor": "#1A0826"
         }
       ],
-      "expo-web-browser"
+      "expo-web-browser",
+      "./plugins/with-arm64-only.js"
     ],
     "experiments": {
       "reactCompiler": true,

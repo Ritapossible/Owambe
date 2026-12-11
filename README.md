@@ -95,6 +95,9 @@ No Android SDK? Every push to `main` builds an installable APK on GitHub Actions
 build without signing in: https://github.com/Ritapossible/Owambe/releases/latest/download/owambe.apk
 The APK gets its naira rate from the deployed proxy (https://owambe-proxy.vercel.app/api/rate); set the
 `EXPO_PUBLIC_RATE_URL` Actions **variable** to point it at another one.
+The APK is built for 64-bit ARM phones only (`arm64-v8a`: the Seeker and nearly every Android phone
+since 2019), which keeps the download small; remove `./plugins/with-arm64-only.js` from `app/app.json` to
+build for every CPU type again.
 
 Test money: devnet USDC from [Circle's faucet](https://faucet.circle.com) (mint
 `4zMMC9srt5Ri5X14GAgXhaHii3GnPAEERYPJgZJDncDU`) and a little devnet SOL for fees.
