@@ -4,21 +4,21 @@ Submit by **Tuesday 15 December, 17:00 UTC (18:00 Lagos)**; hard deadline 23:59 
 
 ## Friday 11 December: prove the hard parts
 
-- [ ] Allowance proof: approve a delegate, send notes as the delegate, a note over the cap is refused, sweep SOL, revoke (`core/` tests in LiteSVM + `scripts/devnet-allowance.ts`)
-- [ ] Scaffold the app from the template; development build; connect and sign with the Fake Wallet on an emulator
+- [x] Allowance proof: approve a delegate, send notes as the delegate, a note over the cap is refused, sweep SOL, revoke (`core/` tests in LiteSVM pass; `scripts/devnet-allowance.ts` still to run on devnet from a laptop)
+- [ ] Scaffold the app from the template (done 11 Dec); development build; connect and sign with the Fake Wallet on an emulator (needs the Android SDK)
 - [ ] Rate proxy deployed to Vercel with the CoinGecko key in its environment; `/api/rate` answers
-- [ ] Celebrant mode: name the party, create the USDC account, show the party code
+- [x] Celebrant mode: name the party, create the USDC account, show the party code (built and tested; not yet run on a phone)
 
 ## Saturday 12 December: one flick works
 
-- [ ] Guest mode: scan the code, arm the pouch with one signature, save the phone key
-- [ ] Flick detection with hold-to-spray, haptics, the note transfer with its memo
+- [x] Guest mode: scan or paste the code, arm the pouch with one signature, save the phone key (built and tested; not yet run on a phone)
+- [x] Flick detection with hold-to-spray, tap mode, haptics, the note transfer with its memo (built and tested; flick threshold to tune on a real phone)
 - [ ] CoinGecko access form for free Analyst API, due 12 December 23:59 UTC (Rita)
 
 ## Sunday 13 December: the other phone and the safety net
 
-- [ ] Celebrant live total from the log subscription, polling fallback, rebuild on relaunch
-- [ ] End party: sweep SOL, delete the key, offer Revoke
+- [x] Celebrant live total by polling the chain every 3 s, rebuilt on relaunch (no websocket; public devnet sockets drop)
+- [x] End party: sweep SOL, delete the key, offer Revoke
 - [ ] Crash recovery: kill the app mid-party and resume from the chain
 - [ ] Full two-phone run on devnet
 
