@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { coingeckoRequest, createRateHandler, parseCoingecko } from '../src/rate';
+import { coingeckoRequest, createRateHandler, parseCoingecko } from '../src/rate.js';
 
 const ok = (ngn: number) => new Response(JSON.stringify({ 'usd-coin': { ngn, last_updated_at: 1_765_411_200 } }), { status: 200 });
 const get = () => new Request('https://x.test/api/rate');

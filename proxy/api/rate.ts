@@ -1,4 +1,4 @@
-import { createRateHandler } from '../src/rate';
+import { createRateHandler } from '../src/rate.js';
 
 const handle = createRateHandler({
   apiKey: process.env.COINGECKO_API_KEY,

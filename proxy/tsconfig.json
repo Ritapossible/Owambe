@@ -1,1 +1,7 @@
-{ "extends": "../tsconfig.base.json", "include": ["api", "src", "test"] }
+{
+  "extends": "../tsconfig.base.json",
+  // Vercel runs these files as plain Node ES modules, which need the .js on every relative import.
+  // NodeNext makes tsc refuse an import that would only work in a bundler.
+  "compilerOptions": { "module": "NodeNext", "moduleResolution": "NodeNext" },
+  "include": ["api", "src", "test"]
+}
