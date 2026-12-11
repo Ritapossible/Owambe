@@ -137,6 +137,35 @@ describe('GuestScreen', () => {
     },
   )
 
+  it('explains an ended wallet session while filling the pouch and offers Try again', { timeout: 20_000 }, async () => {
+    const w = (wallet.current = chainMock())
+    const ended = Object.assign(new Error('The wallet session ended'), {
+      code: 'session-closed',
+      name: 'SeekerConnectError',
+    })
+    w.sendTransactions.mockRejectedValueOnce(ended)
+    // A brand-new pouch key holds no SOL until the wallet's transaction lands.
+    w.client.rpc.getBalance.mockImplementation(() => ({ send: async () => ({ value: 0n }) }))
+    const screen = await renderWithProviders(<GuestScreen />)
+    await fireEvent.changeText(await screen.findByLabelText('Party code'), PARTY)
+    await fireEvent.press(screen.getByRole('button', { name: 'Join with this code' }))
+    await screen.findByText(/Your wallet has/)
+    await act(async () => {
+      await fireEvent.press(screen.getByTestId('arm-pouch'))
+    })
+
+    expect(await screen.findByText(/closed the connection before it finished/, {}, { timeout: 10_000 })).toBeTruthy()
+    expect(screen.getByText('Try again')).toBeTruthy()
+    // Nothing reached the chain, so no pouch key is kept.
+    expect(guestSession()).toBeNull()
+
+    await act(async () => {
+      await fireEvent.press(screen.getByTestId('arm-pouch'))
+    })
+    await waitFor(() => expect(w.sendTransactions).toHaveBeenCalledTimes(2), { timeout: 10_000 })
+    expect(await screen.findByText('Spraying Tolu', {}, { timeout: 10_000 })).toBeTruthy()
+  })
+
   it('will not fill the pouch with a naira rate older than five minutes', async () => {
     const w = (wallet.current = chainMock())
     vi.stubGlobal(

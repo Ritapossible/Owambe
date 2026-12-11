@@ -149,11 +149,11 @@ export function ArmForm({
         <Button
           busy={busy}
           disabled={!ready}
-          icon="wallet"
+          icon={error ? 'refresh' : 'wallet'}
           kind="gold"
           onPress={() => void arm()}
           testID="arm-pouch"
-          title={`Fill pouch with ${formatNaira(pouchNaira)}`}
+          title={error ? 'Try again' : `Fill pouch with ${formatNaira(pouchNaira)}`}
         />
       }
     >

@@ -68,7 +68,12 @@ export function DoneView({
           <Text style={theme.body}>
             Clear the leftover permission on your USDC account too. It needs one more wallet approval.
           </Text>
-          <Button busy={busy} kind="quiet" onPress={() => void revoke()} title="Clear the permission" />
+          <Button
+            busy={busy}
+            kind="quiet"
+            onPress={() => void revoke()}
+            title={error ? 'Try again' : 'Clear the permission'}
+          />
         </Card>
       )}
       {revoked && <Notice tone="success">Permission cleared.</Notice>}
