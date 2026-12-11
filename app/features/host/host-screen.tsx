@@ -19,6 +19,7 @@ import { deleteHostSession, HostSession, loadHostSession, saveHostSession } from
 import { sendAndConfirmWithWallet } from '@/features/guest/pouch-actions'
 import { AppConfig } from '@/constants/app-config'
 import { colors, theme } from '@/constants/app-styles'
+import { FallingNotes } from './falling-notes'
 import { usePartyFeed } from './use-party-feed'
 
 export function HostScreen() {
@@ -149,66 +150,69 @@ export function HostScreen() {
   }
 
   return (
-    <ScrollView contentContainerStyle={theme.scroll} style={theme.screen}>
-      <Text style={theme.title}>{party.name ?? 'Your party'}</Text>
-      {session ? (
-        <View style={[theme.card, { alignItems: 'center' }]}>
-          <QRCode backgroundColor="#ffffff" color={colors.purple} size={240} value={code} />
-          <Text style={theme.muted}>Guests scan this in Owambe to spray you.</Text>
-        </View>
-      ) : (
-        <Text style={theme.body}>The party is over. Here’s what you received.</Text>
-      )}
+    <View style={theme.screen}>
+      <ScrollView contentContainerStyle={theme.scroll}>
+        <Text style={theme.title}>{party.name ?? 'Your party'}</Text>
+        {session ? (
+          <View style={[theme.card, { alignItems: 'center' }]}>
+            <QRCode backgroundColor="#ffffff" color={colors.purple} size={240} value={code} />
+            <Text style={theme.muted}>Guests scan this in Owambe to spray you.</Text>
+          </View>
+        ) : (
+          <Text style={theme.body}>The party is over. Here’s what you received.</Text>
+        )}
 
-      <View style={theme.card}>
-        <Text style={theme.muted}>Sprayed so far</Text>
-        <Text style={theme.bigNumber} testID="party-total">
-          {formatNaira(totals.naira)}
-        </Text>
-        <Text style={theme.body}>
-          {formatUsdc(totals.amount)} USDC · {totals.notes} {totals.notes === 1 ? 'note' : 'notes'}
-        </Text>
-        <RateLine />
-        <ErrorText error={feedError ? new Error('Can’t reach the network. Retrying…') : null} />
-      </View>
-
-      {totals.sprayers.length > 0 && (
         <View style={theme.card}>
-          <Text style={theme.muted}>Top sprayers</Text>
-          {totals.sprayers.slice(0, 5).map((s) => (
-            <View key={s.key} style={theme.row}>
-              <Text style={theme.body}>{s.label}</Text>
-              <Text style={theme.body}>{formatNaira(s.naira)}</Text>
-            </View>
-          ))}
+          <Text style={theme.muted}>Sprayed so far</Text>
+          <Text style={theme.bigNumber} testID="party-total">
+            {formatNaira(totals.naira)}
+          </Text>
+          <Text style={theme.body}>
+            {formatUsdc(totals.amount)} USDC · {totals.notes} {totals.notes === 1 ? 'note' : 'notes'}
+          </Text>
+          <RateLine />
+          <ErrorText error={feedError ? new Error('Can’t reach the network. Retrying…') : null} />
         </View>
-      )}
 
-      {notes.length > 0 && (
-        <View style={theme.card}>
-          <Text style={theme.muted}>Latest notes</Text>
-          {notes
-            .slice(-6)
-            .reverse()
-            .map((n) => (
-              <Text
-                key={n.signature}
-                onPress={() =>
-                  void Linking.openURL(`https://explorer.solana.com/tx/${n.signature}${AppConfig.explorerSuffix}`)
-                }
-                style={theme.body}
-              >
-                {formatNaira(n.nairaValue)} from {n.name ?? 'a guest'} <Text style={theme.link}>view</Text>
-              </Text>
+        {totals.sprayers.length > 0 && (
+          <View style={theme.card}>
+            <Text style={theme.muted}>Top sprayers</Text>
+            {totals.sprayers.slice(0, 5).map((s) => (
+              <View key={s.key} style={theme.row}>
+                <Text style={theme.body}>{s.label}</Text>
+                <Text style={theme.body}>{formatNaira(s.naira)}</Text>
+              </View>
             ))}
-        </View>
-      )}
+          </View>
+        )}
 
-      {session ? (
-        <Button kind="quiet" onPress={end} title="End the party" />
-      ) : (
-        <Button kind="gold" onPress={() => setEnded(null)} title="Start a new party" />
-      )}
-    </ScrollView>
+        {notes.length > 0 && (
+          <View style={theme.card}>
+            <Text style={theme.muted}>Latest notes</Text>
+            {notes
+              .slice(-6)
+              .reverse()
+              .map((n) => (
+                <Text
+                  key={n.signature}
+                  onPress={() =>
+                    void Linking.openURL(`https://explorer.solana.com/tx/${n.signature}${AppConfig.explorerSuffix}`)
+                  }
+                  style={theme.body}
+                >
+                  {formatNaira(n.nairaValue)} from {n.name ?? 'a guest'} <Text style={theme.link}>view</Text>
+                </Text>
+              ))}
+          </View>
+        )}
+
+        {session ? (
+          <Button kind="quiet" onPress={end} title="End the party" />
+        ) : (
+          <Button kind="gold" onPress={() => setEnded(null)} title="Start a new party" />
+        )}
+      </ScrollView>
+      <FallingNotes enabled={!!session} notes={notes} />
+    </View>
   )
 }

@@ -26,7 +26,8 @@ with test USDC. See [docs/PLAN.md](docs/PLAN.md).
 3. The guest **holds the spray button and flicks** the phone (or switches on tap mode). Each flick sends one
    note to the celebrant, signed by the phone key, with no wallet pop-up. The phone refuses to send a note
    past the pouch, while the button isn't held, faster than one every 350 ms, or with a naira rate older than
-   five minutes.
+   five minutes. On the celebrant's phone each note flutters down the screen as it lands, with a buzz, and
+   the naira total climbs.
 4. **End spraying** sends every lamport of fee SOL back to the guest and deletes the phone key. Clearing the
    leftover allowance is one optional extra approval.
 

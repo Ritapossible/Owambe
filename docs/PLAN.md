@@ -24,7 +24,8 @@ Submit by **Tuesday 15 December, 17:00 UTC (18:00 Lagos)**; hard deadline 23:59 
 
 ## Monday 14 December: make it look and read right
 
-- [ ] Falling-note animation, empty and error states, CoinGecko credit beside every rate
+- [x] Falling-note animation on the celebrant screen (skips old notes on relaunch, caps the shower at 14, off with reduced motion; not yet seen on a phone)
+- [ ] Empty and error states, CoinGecko credit beside every rate
 - [ ] Signed release APK, installed fresh on a clean emulator with the Fake Wallet
 - [ ] README: "How CoinGecko API is used", "How Solana Mobile is used", setup, `.env.example`, 3 screenshots, five-minute check for judges, what was built from 1 Dec
 - [ ] Record the video
