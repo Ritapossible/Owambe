@@ -19,6 +19,7 @@ import { deleteHostSession, HostSession, loadHostSession, saveHostSession } from
 import { sendAndConfirmWithWallet } from '@/features/guest/pouch-actions'
 import { AppConfig } from '@/constants/app-config'
 import { colors, theme } from '@/constants/app-styles'
+import { useRate } from '@/features/rate/use-rate'
 import { FallingNotes } from './falling-notes'
 import { usePartyFeed } from './use-party-feed'
 
@@ -41,6 +42,8 @@ export function HostScreen() {
     void findUsdcAccount(party.wallet as Address, AppConfig.usdcMint).then(setCelebrantAta)
   }, [party])
 
+  // The celebrant's own rate: each note's naira value is checked against it (see priceNotes).
+  const rate = useRate()
   const {
     notes,
     totals,
@@ -49,6 +52,7 @@ export function HostScreen() {
     celebrantAta: party ? celebrantAta : undefined,
     partyId: party?.partyId,
     startedAt: party?.startedAt,
+    referenceRate: rate.data?.ngnPerUsdc,
   })
 
   // A little buzz for every note that lands.

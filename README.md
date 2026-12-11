@@ -32,8 +32,10 @@ with test USDC. See [docs/PLAN.md](docs/PLAN.md).
    leftover allowance is one optional extra approval.
 
 The guest's USDC stays in their wallet until a note is sent. The most the phone key could ever move is the
-pouch amount: the token program enforces that cap, while the app is what sends notes only to the celebrant.
-The key lives only in the phone's secure storage and is deleted at the end.
+pouch amount: the token program enforces that cap. The chain does not pin where notes go (an SPL allowance
+limits the amount, not the recipient); the app is what sends notes only to the celebrant you scanned. The key
+lives only in the phone's secure storage and is deleted at the end. Arming reads your USDC account first and
+says so if it would replace an approval you already gave, and refuses a naira rate older than five minutes.
 
 ## How CoinGecko API is used
 
@@ -42,12 +44,16 @@ The key lives only in the phone's secure storage and is deleted at the end.
   the exact USDC amount for that note, rounding down so a guest never sends more than they chose.
 - The rate travels with the note: each note's on-chain memo records the naira value and the rate used
   (`owambe:1:n:<party>:<note no>:<naira>:<rate>:<name>`), so the celebrant's total in naira is what guests
-  actually sprayed at the time, not today's rate applied afterwards.
+  actually sprayed at the time, not today's rate applied afterwards. A guest writes their own memo, so the
+  celebrant's phone checks it: a memo rate more than 5% away from the celebrant's own live CoinGecko rate is
+  ignored and the note is priced at the celebrant's rate, so nobody can pad the total or the leaderboard.
 - The pouch size, notes left and the celebrant's running total are all shown in naira from the same rate.
 - The CoinGecko key never reaches the phone. A small Vercel function ([proxy/](proxy/)) holds it, calls
   CoinGecko, caches the answer for 30 seconds (a whole party stays far inside the Demo plan's 100 calls per
   minute), serves the last good rate for up to 10 minutes if CoinGecko is down, and tells the app how old
-  the rate is. The app stops sending notes when the rate is more than five minutes old.
+  the rate is. The app stops sending notes when the rate is more than five minutes old. A price outside
+  ₦500 to ₦5,000 per USDC is treated as a bad answer, by both the proxy and the app, and each caller is
+  limited to 60 requests a minute.
 - "Price data by CoinGecko", linking to coingecko.com, sits beside every naira price in the app.
 
 ## How Solana Mobile is used

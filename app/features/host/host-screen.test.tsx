@@ -1,5 +1,5 @@
 import AsyncStorage from '@react-native-async-storage/async-storage'
-import { act, fireEvent } from '@testing-library/react-native'
+import { act, fireEvent, waitFor } from '@testing-library/react-native'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { parsePartyCode } from '@owambe/core'
 import { HostScreen } from '@/features/host/host-screen'
@@ -38,7 +38,8 @@ describe('HostScreen', () => {
       await fireEvent.press(screen.getByTestId('start-party'))
     })
 
-    expect(wallet.current!.sendTransactions).toHaveBeenCalledOnce()
+    // The press awaits the account lookup first; on a busy test machine that can outlast act().
+    await waitFor(() => expect(wallet.current!.sendTransactions).toHaveBeenCalledOnce(), { timeout: 5_000 })
     const [instructions] = wallet.current!.sendTransactions.mock.calls[0]
     const memo = new TextDecoder().decode(instructions.at(-1)!.data)
     expect(memo).toMatch(/^owambe:1:party:[1-9A-HJ-NP-Za-km-z]{8}$/)

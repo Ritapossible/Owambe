@@ -1,8 +1,9 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { Address, Signature } from '@solana/kit'
-import { readReceivedNote, ReceivedNote, summariseParty } from '@owambe/core'
+import { priceNotes, readReceivedNote, ReceivedNote, summariseParty } from '@owambe/core'
 import { useSeekerWallet } from '@/components/seeker-wallet-provider'
 import { AppConfig } from '@/constants/app-config'
+import { fetchNewSignatures } from './feed-pages'
 import { RpcTransaction, toFeedTransaction } from './feed-rpc'
 
 const POLL_MS = 3_000
@@ -15,11 +16,14 @@ export function usePartyFeed({
   celebrantAta,
   partyId,
   startedAt,
+  referenceRate,
 }: {
   celebrantAta?: Address
   partyId?: string
   /** ms; transactions from before the party started are skipped without being fetched */
   startedAt?: number
+  /** The celebrant's own naira rate; a note's memo rate counts only when it is close to this. */
+  referenceRate?: number
 }) {
   const { client } = useSeekerWallet()
   const [notes, setNotes] = useState<ReceivedNote[]>([])
@@ -39,9 +43,11 @@ export function usePartyFeed({
       if (running) return
       running = true
       try {
-        const sigs = await client.rpc
-          .getSignaturesForAddress(celebrantAta!, { limit: 100, until: newest.current, commitment: 'confirmed' })
-          .send()
+        // Every signature since the last poll, paging back if there are more than one page holds.
+        const sigs = await fetchNewSignatures(
+          (req) => client.rpc.getSignaturesForAddress(celebrantAta!, { ...req, commitment: 'confirmed' }).send(),
+          { until: newest.current, sinceSec: since || undefined },
+        )
         if (cancelled || sigs.length === 0) return
         const found: ReceivedNote[] = []
         // Oldest first, so the ticker reads in order.
@@ -81,5 +87,7 @@ export function usePartyFeed({
     }
   }, [celebrantAta, client, partyId, startedAt])
 
-  return { notes, totals: summariseParty(notes), error }
+  // Re-priced whenever the celebrant's rate updates, so a faked memo rate never reaches the total.
+  const priced = useMemo(() => priceNotes(notes, referenceRate), [notes, referenceRate])
+  return { notes: priced, totals: summariseParty(priced), error }
 }

@@ -10,6 +10,9 @@ import {
   noteInstructions,
   partySetupInstructions,
   readPouch,
+  isSaneNairaRate,
+  noteRate,
+  priceNotes,
   readReceivedNote,
   remainingFor,
   signLocally,
@@ -57,6 +60,35 @@ describe('celebrant feed', () => {
     const note = readReceivedNote(noteTx({ sent: 1_000n }), where);
     expect(note?.naira).toBe(1000); // what the memo says
     expect(note?.nairaValue).toBe(1); // what actually arrived
+  });
+
+  it('prices a note at its memo rate only when that rate is close to the celebrant’s own', () => {
+    // A guest writes their own memo, so a made-up rate must not inflate the celebrant's total.
+    const faked = encodeNoteMemo({ partyId: PARTY, noteNo: 1, naira: 1000, rate: 4900, name: 'Tolu' });
+    expect(readReceivedNote(noteTx({ memo: faked }), { ...where, referenceRate: 1450 })?.nairaValue).toBe(1000);
+    // Within 5 %, the memo rate (the price at the moment of the flick) stands.
+    const close = encodeNoteMemo({ partyId: PARTY, noteNo: 1, naira: 1000, rate: 1500, name: 'Tolu' });
+    expect(readReceivedNote(noteTx({ memo: close }), { ...where, referenceRate: 1450 })?.nairaValue).toBe(1034);
+  });
+
+  it('keeps memo rates inside the sane band when the celebrant has no rate yet, and re-prices later', () => {
+    expect(isSaneNairaRate(1450)).toBe(true);
+    expect(isSaneNairaRate(50)).toBe(false);
+    expect(isSaneNairaRate(50_000)).toBe(false);
+    expect(noteRate(1450)).toBe(1450);
+    expect(noteRate(1_000_000)).toBeNull();
+    expect(noteRate(1520, 1450)).toBe(1520);
+    expect(noteRate(1600, 1450)).toBe(1450);
+    expect(noteRate(1450, 9)).toBe(1450); // a broken reference is ignored
+
+    const silly = encodeNoteMemo({ partyId: PARTY, noteNo: 1, naira: 1000, rate: 900_000, name: 'Tolu' });
+    const note = readReceivedNote(noteTx({ memo: silly }), where)!;
+    expect(note.amount).toBe(689_655n);
+    expect(note.nairaValue).toBe(0);
+    const [priced] = priceNotes([note], 1450);
+    expect(priced?.nairaValue).toBe(1000);
+    expect(note.nairaValue).toBe(0); // the original is left alone
+    expect(summariseParty(priceNotes([note], 1450)).naira).toBe(1000);
   });
 
   it('ignores failed transactions, other parties, payments out and plain transfers', () => {

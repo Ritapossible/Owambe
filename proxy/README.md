@@ -10,6 +10,8 @@ The Owambe home page (`public/`, plain HTML with no build step) and one Vercel f
 
 - The CoinGecko key stays here (`COINGECKO_API_KEY`); the app never sees it.
 - Cached 30 s per instance and at the edge; if CoinGecko fails, the last good rate (≤ 10 min old) is served with `"stale": true`.
+- A CoinGecko price outside ₦500 to ₦5,000 per USDC is refused like a failed call (the last good rate is served instead).
+- Each IP may call 60 times a minute, then gets `429` with `Retry-After`. The count lives in one function instance, so it is a brake rather than a hard quota.
 
 ## Deploy
 

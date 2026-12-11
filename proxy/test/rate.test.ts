@@ -61,4 +61,34 @@ describe('rate proxy', () => {
     expect(() => parseCoingecko({})).toThrow();
     expect(() => parseCoingecko({ 'usd-coin': { ngn: 0 } })).toThrow();
   });
+
+  it('refuses a naira price far outside what the naira trades at, and keeps serving the last good one', async () => {
+    expect(() => parseCoingecko({ 'usd-coin': { ngn: 1.45 } })).toThrow(/unlikely/);
+    expect(() => parseCoingecko({ 'usd-coin': { ngn: 145_000 } })).toThrow(/unlikely/);
+    let t = 0;
+    let ngn = 1450;
+    const f = vi.fn(async () => ok(ngn));
+    const handle = createRateHandler({ apiKey: 'k', fetch: f as never, now: () => t });
+    await handle(get());
+    ngn = 1.45;
+    t += 60_000;
+    expect(await (await handle(get())).json()).toMatchObject({ ngnPerUsdc: 1450, stale: true });
+  });
+
+  it('caps each caller at 60 requests a minute, with Retry-After', async () => {
+    let t = 0;
+    const f = vi.fn(async () => ok(1450));
+    const handle = createRateHandler({ apiKey: 'k', fetch: f as never, now: () => t });
+    const from = (ip: string) => new Request('https://x.test/api/rate?bust=' + t, { headers: { 'x-forwarded-for': `${ip}, 10.0.0.1` } });
+    for (let i = 0; i < 60; i += 1) expect((await handle(from('1.2.3.4'))).status).toBe(200);
+    t += 15_000;
+    const limited = await handle(from('1.2.3.4'));
+    expect(limited.status).toBe(429);
+    expect(limited.headers.get('retry-after')).toBe('45');
+    expect(limited.headers.get('cache-control')).toBe('no-store');
+    expect((await handle(from('5.6.7.8'))).status).toBe(200); // other guests are unaffected
+    t += 45_000;
+    expect((await handle(from('1.2.3.4'))).status).toBe(200); // a new minute
+    expect(f.mock.calls.length).toBeLessThanOrEqual(3); // CoinGecko itself is still behind the 30 s cache
+  });
 });

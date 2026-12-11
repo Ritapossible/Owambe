@@ -4,6 +4,9 @@
  * Calls CoinGecko's simple price endpoint for USDC in naira. The CoinGecko key lives only in this
  * function's environment (COINGECKO_API_KEY); it never reaches the app. Answers are cached for 30 s
  * per instance and at Vercel's edge, so a whole party stays far inside the Demo plan's 100 calls/min.
+ * Each caller (by IP) may also ask at most `perIpPerMinute` times a minute, so nobody can run up the
+ * function's usage by skipping the edge cache. That count lives in one function instance, so it is a
+ * brake, not a hard quota: Vercel may run a few instances side by side.
  */
 export type RateBody = {
   ngnPerUsdc: number;
@@ -27,7 +30,16 @@ export type RateConfig = {
   cacheMs?: number;
   /** How long a stale rate may still be served when CoinGecko is down. */
   maxStaleMs?: number;
+  /** Requests one IP may make per minute before getting 429. */
+  perIpPerMinute?: number;
 };
+
+/**
+ * The naira prices accepted for 1 USDC; anything outside is a bad answer, not a price. Same numbers
+ * as MIN_NGN_PER_USDC / MAX_NGN_PER_USDC in core/src/constants.ts (the proxy doesn't import core).
+ */
+export const MIN_NGN_PER_USDC = 500;
+export const MAX_NGN_PER_USDC = 5_000;
 
 const ATTRIBUTION = 'Data by CoinGecko (https://www.coingecko.com)';
 
@@ -45,6 +57,7 @@ export function parseCoingecko(json: unknown): { ngnPerUsdc: number; updatedAt: 
   const ngn = Number(entry?.ngn);
   const updated = Number(entry?.last_updated_at);
   if (!Number.isFinite(ngn) || ngn <= 0) throw new Error('CoinGecko returned no USDC/NGN price');
+  if (ngn < MIN_NGN_PER_USDC || ngn > MAX_NGN_PER_USDC) throw new Error(`CoinGecko returned an unlikely USDC/NGN price: ${ngn}`);
   return { ngnPerUsdc: ngn, updatedAt: Number.isFinite(updated) && updated > 0 ? updated * 1000 : Date.now() };
 }
 
@@ -55,6 +68,24 @@ export function createRateHandler(cfg: RateConfig) {
   const maxStaleMs = cfg.maxStaleMs ?? 10 * 60_000;
   let cached: Omit<RateBody, 'stale' | 'ageMs'> | null = null;
   let inflight: Promise<Omit<RateBody, 'stale' | 'ageMs'>> | null = null;
+  const perIp = cfg.perIpPerMinute ?? 60;
+  const callers = new Map<string, { windowStart: number; count: number }>();
+
+  /** Seconds to wait, or 0 when this caller may go ahead. Fixed one-minute windows per IP. */
+  function waitFor(req: Request): number {
+    const ip = (req.headers.get('x-forwarded-for') ?? req.headers.get('x-real-ip') ?? 'unknown').split(',')[0]!.trim();
+    const t = now();
+    if (callers.size > 10_000) {
+      for (const [key, c] of callers) if (t - c.windowStart >= 60_000) callers.delete(key);
+    }
+    const c = callers.get(ip);
+    if (!c || t - c.windowStart >= 60_000) {
+      callers.set(ip, { windowStart: t, count: 1 });
+      return 0;
+    }
+    c.count += 1;
+    return c.count > perIp ? Math.ceil((c.windowStart + 60_000 - t) / 1000) : 0;
+  }
 
   async function refresh(): Promise<Omit<RateBody, 'stale' | 'ageMs'>> {
     if (!cfg.apiKey) throw new Error('COINGECKO_API_KEY is not set');
@@ -78,6 +109,12 @@ export function createRateHandler(cfg: RateConfig) {
 
   return async function handle(req: Request): Promise<Response> {
     if (req.method !== 'GET') return json({ error: 'Use GET' }, 405, 0);
+    const wait = waitFor(req);
+    if (wait > 0) {
+      const res = json({ error: 'Too many requests' }, 429, 0);
+      res.headers.set('retry-after', String(wait));
+      return res;
+    }
     if (cached && now() - cached.fetchedAt < cacheMs) return json(body(false), 200, 30);
     try {
       inflight ??= refresh().finally(() => {

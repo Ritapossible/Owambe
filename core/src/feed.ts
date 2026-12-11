@@ -1,3 +1,4 @@
+import { MAX_NGN_PER_USDC, MEMO_RATE_TOLERANCE, MIN_NGN_PER_USDC } from './constants';
 import { parseNoteMemo, type NoteMemo } from './memo';
 import { usdcBaseUnitsToNaira } from './pricing';
 
@@ -7,8 +8,37 @@ import { usdcBaseUnitsToNaira } from './pricing';
  * The celebrant's phone reads transactions that touched their USDC account and keeps the ones that
  * carry a note memo for this party. The amount always comes from the chain (the change in the
  * celebrant's token balance), never from the memo, so a guest can't claim more than they sent. The
- * naira figure is that amount at the rate the guest's phone priced the note with.
+ * naira figure is that amount at the rate the guest's phone priced the note with, but only when that
+ * rate is believable: a guest writes their own memo, so `noteRate` checks it against the celebrant's
+ * own fetched rate and falls back to that rate when the memo strays (see `priceNotes`).
  */
+
+/** A naira price for 1 USDC that the app is willing to use. */
+export function isSaneNairaRate(ngnPerUsdc: number): boolean {
+  return Number.isFinite(ngnPerUsdc) && ngnPerUsdc >= MIN_NGN_PER_USDC && ngnPerUsdc <= MAX_NGN_PER_USDC;
+}
+
+/**
+ * The rate to price a received note with. The memo's rate counts only when it is within
+ * `tolerance` of the celebrant's own rate; otherwise the celebrant's rate is used. Without a rate of
+ * the celebrant's own, a memo rate inside the sane band is used, and anything else prices at nothing.
+ */
+export function noteRate(memoRate: number, referenceRate?: number, tolerance = MEMO_RATE_TOLERANCE): number | null {
+  if (referenceRate !== undefined && isSaneNairaRate(referenceRate)) {
+    return Math.abs(memoRate - referenceRate) <= referenceRate * tolerance ? memoRate : referenceRate;
+  }
+  return isSaneNairaRate(memoRate) ? memoRate : null;
+}
+
+function nairaAt(amount: bigint, memoRate: number, referenceRate?: number): number {
+  const rate = noteRate(memoRate, referenceRate);
+  return rate === null ? 0 : usdcBaseUnitsToNaira(amount, rate);
+}
+
+/** Re-prices notes against the celebrant's own rate, once it is known. Returns new objects. */
+export function priceNotes(notes: readonly ReceivedNote[], referenceRate?: number): ReceivedNote[] {
+  return notes.map((n) => ({ ...n, nairaValue: nairaAt(n.amount, n.rate, referenceRate) }));
+}
 
 /** Token balance entry, as RPC getTransaction returns it in meta.pre/postTokenBalances. */
 export type FeedTokenBalance = {
@@ -34,7 +64,7 @@ export type ReceivedNote = NoteMemo & {
   signature: string;
   /** USDC base units that actually arrived. */
   amount: bigint;
-  /** Naira value of `amount` at the note’s own rate, to the nearest naira. */
+  /** Naira value of `amount`, to the nearest naira, at the note’s own rate when that rate checks out. */
   nairaValue: number;
   /** Wallet that owns the USDC account the note came from, when RPC reports it. */
   from?: string;
@@ -49,7 +79,7 @@ function balanceAt(list: readonly FeedTokenBalance[], index: number, mint: strin
 
 export function readReceivedNote(
   tx: FeedTransaction,
-  p: { celebrantAta: string; mint: string; partyId: string },
+  p: { celebrantAta: string; mint: string; partyId: string; referenceRate?: number },
 ): ReceivedNote | null {
   if (tx.err) return null;
   const index = tx.accountKeys.indexOf(p.celebrantAta);
@@ -81,7 +111,7 @@ export function readReceivedNote(
     ...memo,
     signature: tx.signature,
     amount,
-    nairaValue: usdcBaseUnitsToNaira(amount, memo.rate),
+    nairaValue: nairaAt(amount, memo.rate, p.referenceRate),
     from,
     at: tx.blockTime === null ? null : tx.blockTime * 1000,
   };

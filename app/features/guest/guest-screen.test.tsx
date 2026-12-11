@@ -135,6 +135,57 @@ describe('GuestScreen', () => {
     },
   )
 
+  it('will not fill the pouch with a naira rate older than five minutes', async () => {
+    const w = (wallet.current = chainMock())
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () =>
+        Response.json({
+          ngnPerUsdc: RATE,
+          updatedAt: 1,
+          fetchedAt: 1,
+          ageMs: 6 * 60_000,
+          stale: true,
+          attribution: 'x',
+        }),
+      ),
+    )
+    const screen = await renderWithProviders(<GuestScreen />)
+    await fireEvent.changeText(await screen.findByLabelText('Party code'), PARTY)
+    await fireEvent.press(screen.getByRole('button', { name: 'Join with this code' }))
+    expect(await screen.findByText('Waiting for a fresh naira rate…')).toBeTruthy()
+    await act(async () => {
+      await fireEvent.press(screen.getByTestId('arm-pouch'))
+    })
+    expect(w.sendTransactions).not.toHaveBeenCalled()
+    expect(guestSession()).toBeNull()
+  })
+
+  it('says when filling the pouch replaces an approval the wallet already gives', async () => {
+    const w = (wallet.current = chainMock())
+    w.client.rpc.getAccountInfo = vi.fn(() => ({
+      send: async () => {
+        const data = getTokenEncoder().encode({
+          mint: DEVNET_USDC_MINT,
+          owner: TEST_ADDRESS,
+          amount: 100_000_000n,
+          delegate: CELEBRANT as never,
+          state: AccountState.Initialized,
+          isNative: null,
+          delegatedAmount: 5_000_000n,
+          closeAuthority: null,
+        })
+        return { value: { data: [getBase64Decoder().decode(data), 'base64'] } }
+      },
+    })) as never
+    const screen = await renderWithProviders(<GuestScreen />)
+    await fireEvent.changeText(await screen.findByLabelText('Party code'), PARTY)
+    await fireEvent.press(screen.getByRole('button', { name: 'Join with this code' }))
+    expect(
+      await screen.findByText(/already lets 9WzD\.\.AWWM spend 5 USDC\. Filling this pouch replaces that approval\./),
+    ).toBeTruthy()
+  })
+
   it('refuses to spray your own party', async () => {
     wallet.current = chainMock()
     const screen = await renderWithProviders(<GuestScreen />)

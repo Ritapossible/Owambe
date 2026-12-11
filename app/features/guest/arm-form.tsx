@@ -1,11 +1,20 @@
 import { useEffect, useState } from 'react'
 import { ScrollView, Text, TextInput, View } from 'react-native'
 import { useQuery } from '@tanstack/react-query'
-import { Address } from '@solana/kit'
-import { findUsdcAccount, formatNaira, formatUsdc, nairaToUsdcBaseUnits, PartyCode } from '@owambe/core'
+import { Address, getBase64Encoder } from '@solana/kit'
+import {
+  findUsdcAccount,
+  formatNaira,
+  formatUsdc,
+  MAX_RATE_AGE_MS,
+  nairaToUsdcBaseUnits,
+  PartyCode,
+  readPouch,
+} from '@owambe/core'
 import { useSeekerWallet } from '@/components/seeker-wallet-provider'
 import { Button, Chips, ErrorText } from '@/components/owambe-ui'
 import { RateLine } from '@/features/rate/rate-line'
+import { rateAgeMs } from '@/features/rate/rate'
 import { useRate } from '@/features/rate/use-rate'
 import { deleteGuestSession, GuestSession, saveGuestSession } from '@/features/party/storage'
 import { AppConfig } from '@/constants/app-config'
@@ -31,6 +40,12 @@ export function ArmForm({
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<unknown>(null)
   const [atas, setAtas] = useState<{ guest: Address; celebrant: Address }>()
+  // Ticks so a rate that stops refreshing goes stale on screen too, not only on the next fetch.
+  const [now, setNow] = useState(() => Date.now())
+  useEffect(() => {
+    const timer = setInterval(() => setNow(Date.now()), 15_000)
+    return () => clearInterval(timer)
+  }, [])
 
   useEffect(() => {
     if (!account) return
@@ -40,26 +55,33 @@ export function ArmForm({
     ]).then(([guest, celebrant]) => setAtas({ guest, celebrant }))
   }, [account, party.to])
 
-  const usdc = useQuery({
+  // The guest's USDC account: its balance, and any approval it already gives (arming replaces it).
+  const usdcAccount = useQuery({
     enabled: !!atas,
-    queryKey: ['usdc-balance', chain, atas?.guest],
+    queryKey: ['usdc-account', chain, atas?.guest],
     queryFn: async () => {
       const info = await client.rpc
-        .getTokenAccountBalance(atas!.guest, { commitment: 'confirmed' })
+        .getAccountInfo(atas!.guest, { commitment: 'confirmed', encoding: 'base64' })
         .send()
         .catch(() => null)
-      return info ? BigInt(info.value.amount) : 0n
+      if (!info?.value) return { balance: 0n, delegate: null, delegatedAmount: 0n }
+      return readPouch(getBase64Encoder().encode(info.value.data[0]))
     },
   })
+  const balance = usdcAccount.data?.balance
+  const oldDelegate = usdcAccount.data?.delegatedAmount ? usdcAccount.data.delegate : null
 
+  // Same rule as a flick: no pouch sized with a rate older than five minutes.
+  const rateFresh = rateAgeMs(rate.data, now) <= MAX_RATE_AGE_MS
   const ngnPerUsdc = rate.data?.ngnPerUsdc
   const pouchUsdc = ngnPerUsdc ? nairaToUsdcBaseUnits(pouchNaira, ngnPerUsdc) : 0n
   const ownParty = account?.address === party.to
-  const tooLittle = usdc.data !== undefined && pouchUsdc > usdc.data
-  const ready = !!account && !!atas && !!ngnPerUsdc && !ownParty && !tooLittle
+  const tooLittle = balance !== undefined && pouchUsdc > balance
+  const ready = !!account && !!atas && !!ngnPerUsdc && rateFresh && !ownParty && !tooLittle
 
   async function arm() {
     if (!account || !atas || !ngnPerUsdc) return
+    if (rateAgeMs(rate.data, Date.now()) > MAX_RATE_AGE_MS) return
     setBusy(true)
     setError(null)
     const phoneSecret = newPhoneSecret()
@@ -128,12 +150,14 @@ export function ArmForm({
         <Text style={theme.muted}>Each note</Text>
         <Chips label={formatNaira} onChange={setNoteNaira} options={AppConfig.noteChoices} value={noteNaira} />
         <Text style={theme.body}>
-          {ngnPerUsdc
+          {ngnPerUsdc && rateFresh
             ? `${formatNaira(pouchNaira)} is ${formatUsdc(pouchUsdc)} USDC right now, about ${Math.floor(pouchNaira / noteNaira)} notes.`
-            : 'Waiting for the naira rate…'}
+            : ngnPerUsdc
+              ? 'Waiting for a fresh naira rate…'
+              : 'Waiting for the naira rate…'}
         </Text>
         <RateLine />
-        {usdc.data !== undefined && <Text style={theme.muted}>Your wallet has {formatUsdc(usdc.data)} USDC.</Text>}
+        {balance !== undefined && <Text style={theme.muted}>Your wallet has {formatUsdc(balance)} USDC.</Text>}
       </View>
 
       <TextInput
@@ -148,6 +172,12 @@ export function ArmForm({
 
       {ownParty && <Text style={theme.danger}>This is your own party code. Use another wallet to spray.</Text>}
       {tooLittle && <Text style={theme.danger}>Your wallet doesn’t have enough USDC for this pouch.</Text>}
+      {oldDelegate && (
+        <Text style={theme.danger} testID="replaces-approval">
+          Your USDC account already lets {ellipsify(oldDelegate, 4)} spend{' '}
+          {formatUsdc(usdcAccount.data!.delegatedAmount)} USDC. Filling this pouch replaces that approval.
+        </Text>
+      )}
       <Button
         busy={busy}
         disabled={!ready}
@@ -157,8 +187,9 @@ export function ArmForm({
         testID="arm-pouch"
       />
       <Text style={theme.muted}>
-        One wallet approval. Your USDC stays in your wallet; Owambe only gets permission to send up to{' '}
-        {formatUsdc(pouchUsdc)} USDC to this celebrant, plus 0.002 SOL for note fees that comes back when you end.
+        One wallet approval. Your USDC stays in your wallet until you flick. Solana’s token program stops a key on this
+        phone from sending more than {formatUsdc(pouchUsdc)} USDC in total; the app is what sends each note to this
+        celebrant. Plus 0.002 SOL for note fees, which comes back when you end.
       </Text>
       <ErrorText error={error} />
       <Button kind="quiet" onPress={onCancel} title="Scan a different code" />

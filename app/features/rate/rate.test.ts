@@ -14,6 +14,9 @@ describe('rate', () => {
 
   it('refuses an answer with no price', () => {
     expect(() => parseRateBody({ error: 'Rate unavailable' }, 0)).toThrow(/no naira price/)
+    // Far outside what the naira trades at: refused rather than priced with.
+    expect(() => parseRateBody({ ngnPerUsdc: 14.5 }, 0)).toThrow(/looks wrong/)
+    expect(() => parseRateBody({ ngnPerUsdc: 145_000 }, 0)).toThrow(/looks wrong/)
   })
 
   it('says plainly when no proxy is set or it fails', async () => {

@@ -1,3 +1,5 @@
+import { isSaneNairaRate } from '@owambe/core'
+
 /** What the rate proxy answers (see proxy/src/rate.ts). */
 export type RateBody = {
   ngnPerUsdc: number
@@ -17,6 +19,8 @@ export function parseRateBody(json: unknown, receivedAt: number): Rate {
   const body = json as Partial<RateBody> | null
   const ngnPerUsdc = Number(body?.ngnPerUsdc)
   if (!Number.isFinite(ngnPerUsdc) || ngnPerUsdc <= 0) throw new Error('The rate service sent no naira price')
+  // A price far outside what the naira trades at is a bad answer, not a reason to send notes at it.
+  if (!isSaneNairaRate(ngnPerUsdc)) throw new Error('The rate service sent a naira price that looks wrong')
   return {
     ngnPerUsdc,
     updatedAt: Number(body?.updatedAt) || 0,

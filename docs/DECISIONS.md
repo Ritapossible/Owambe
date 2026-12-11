@@ -15,6 +15,13 @@ Why: the USDC never leaves the guest's wallet until a flick sends it; the SPL To
 enforces the cap (the delegated amount drops with each transfer and stops at zero); a lost phone
 loses nothing, because the key only exists on that phone and the guest can revoke from anywhere.
 
+What the chain does **not** enforce: where the notes go. An SPL allowance limits the amount, not the
+destination, so the phone key could send the pouch to any USDC account. The app is what sends notes
+only to the celebrant the guest scanned. The key is 32 raw bytes in the phone's SecureStore, so
+anything that can read the app's secure storage could spend the rest of the pouch. The cap is the
+guarantee; the recipient is the app's promise. An escrow program that pins the recipient is the
+mainnet follow-up (option C below).
+
 Options rejected:
 
 | Option | Why not |
@@ -23,7 +30,7 @@ Options rejected:
 | C. Escrow or session-key program | Three days or more of new on-chain code and review; not possible by 15 Dec. |
 
 Known limits: one delegate per token account, so arming replaces any existing approval (the arming
-screen says so). Revoke needs the owner's signature.
+screen reads the account first and says so when there is one). Revoke needs the owner's signature.
 
 ## 2. Devnet for judging
 
