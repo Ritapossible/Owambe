@@ -21,6 +21,13 @@ import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { Client, SolanaCluster } from '@wallet-ui/react-native-kit'
 import { createContext, PropsWithChildren, useContext, useMemo } from 'react'
 import { createOwambeClient } from '@/components/solana-client'
+import { readSignedTransaction, signingMode } from '@/utils/wallet-send'
+
+/**
+ * How long the wallet app may take to open and answer the first handshake. The SDK's 30 seconds
+ * is tight when the wallet has to be unlocked first (Phantom asks for a PIN or fingerprint).
+ */
+const ASSOCIATION_TIMEOUT_MS = 60_000
 
 export interface SeekerWalletAccount {
   address: Address
@@ -59,7 +66,7 @@ export function SeekerWalletProvider({
   const { data: authorization } = useQuery({
     queryKey,
     queryFn: async () => {
-      await SeekerConnect.configure({ chain, identity })
+      await SeekerConnect.configure({ associationTimeoutMs: ASSOCIATION_TIMEOUT_MS, chain, identity })
       const restored = await SeekerConnect.restore()
       return restored?.chain === chain ? restored : null
     },
@@ -70,13 +77,20 @@ export function SeekerWalletProvider({
     const account = toAccount(authorization)
 
     async function seeker() {
-      await SeekerConnect.configure({ chain, identity })
+      await SeekerConnect.configure({ associationTimeoutMs: ASSOCIATION_TIMEOUT_MS, chain, identity })
       return SeekerConnect
     }
 
     async function setAuthorization(next: StoredAuthorization | null) {
       await queryClient.cancelQueries({ queryKey })
       queryClient.setQueryData(queryKey, next)
+    }
+
+    /** Picks up what the wallet SDK stored during a wallet launch (a renewed or forgotten authorization). */
+    async function refreshAuthorization() {
+      const stored = await SeekerConnect.restore().catch(() => undefined)
+      if (stored === undefined) return
+      await setAuthorization(stored?.chain === chain ? stored : null)
     }
 
     function connected() {
@@ -110,8 +124,22 @@ export function SeekerWalletProvider({
           compileTransaction,
         )
         const payload = new Uint8Array(getTransactionEncoder().encode(transaction))
-        const [signature] = await (await seeker()).signAndSendTransactions([payload])
-        return getBase58Decoder().decode(signature)
+        // Everything slow (the blockhash above, the send below) happens outside the wallet session,
+        // so the wallet only has to show one approval and answer.
+        let signed: Uint8Array
+        try {
+          if (signingMode(authorization?.capabilities) === 'sign-and-send') {
+            const [signature] = await (await seeker()).signAndSendTransactions([payload])
+            return getBase58Decoder().decode(signature)
+          }
+          const results = await (await seeker()).signTransactions([payload])
+          signed = results[0]
+        } finally {
+          await refreshAuthorization()
+        }
+        const { signature, wire } = readSignedTransaction(signed)
+        await client.rpc.sendTransaction(wire, { encoding: 'base64', preflightCommitment: 'confirmed' }).send()
+        return signature
       },
       async signIn(payload) {
         const client = await seeker()

@@ -1,4 +1,13 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
-  "functions": { "api/rate.ts": { "maxDuration": 10 }, "api/rpc.ts": { "maxDuration": 15 } }
+  "functions": { "api/rate.ts": { "maxDuration": 10 }, "api/rpc.ts": { "maxDuration": 15 } },
+  "headers": [
+    {
+      "source": "/.well-known/assetlinks.json",
+      "headers": [
+        { "key": "Content-Type", "value": "application/json" },
+        { "key": "Access-Control-Allow-Origin", "value": "*" }
+      ]
+    }
+  ]
 }

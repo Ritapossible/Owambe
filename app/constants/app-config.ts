@@ -8,7 +8,13 @@ import { DEVNET_USDC_MINT } from '@owambe/core'
  * here: the CoinGecko key lives on the rate proxy (proxy/), never in the app.
  */
 export class AppConfig {
-  static identity: DappIdentity = { name: 'Owambe', uri: 'https://github.com/Ritapossible/Owambe' }
+  /** Owambe's website: the landing page and the rate proxy share it (proxy/ on Vercel). */
+  static siteUrl = 'https://owambe-proxy.vercel.app'
+  /**
+   * What wallets show when Owambe asks to connect. The icon path is relative to `uri`, and the site
+   * serves /.well-known/assetlinks.json so a wallet can check this app really belongs to the site.
+   */
+  static identity: DappIdentity = { name: 'Owambe', uri: AppConfig.siteUrl, icon: 'apple-touch-icon.png' }
   /**
    * The rate proxy's /api/rate address. Defaults to the deployed proxy (proxy/ on Vercel), so a
    * build made without EXPO_PUBLIC_RATE_URL still gets the naira rate.

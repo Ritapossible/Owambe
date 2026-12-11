@@ -64,4 +64,25 @@ describe('HostScreen', () => {
     expect(await screen.findByTestId('connect-with-seeker')).toBeTruthy()
     expect(screen.queryByTestId('start-party')).toBeNull()
   })
+
+  it('explains an ended wallet session and offers Try again, which starts the party', async () => {
+    const ended = Object.assign(new Error('The wallet session ended'), {
+      code: 'session-closed',
+      name: 'SeekerConnectError',
+    })
+    wallet.current!.sendTransactions.mockRejectedValueOnce(ended)
+    const screen = await renderWithProviders(<HostScreen />)
+    await act(async () => {
+      await fireEvent.press(await screen.findByTestId('start-party'))
+    })
+
+    expect(await screen.findByText(/closed the connection before it finished/, {}, { timeout: 5_000 })).toBeTruthy()
+    expect(screen.getByText('Try again')).toBeTruthy()
+
+    await act(async () => {
+      await fireEvent.press(screen.getByTestId('start-party'))
+    })
+    expect(await screen.findByTestId('party-total', {}, { timeout: 5_000 })).toBeTruthy()
+    expect(wallet.current!.sendTransactions).toHaveBeenCalledTimes(2)
+  })
 })

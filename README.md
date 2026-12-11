@@ -99,6 +99,18 @@ The APK is built for 64-bit ARM phones only (`arm64-v8a`: the Seeker and nearly 
 since 2019), which keeps the download small; remove `./plugins/with-arm64-only.js` from `app/app.json` to
 build for every CPU type again.
 
+Using Phantom (or Solflare, Backpack) instead of the Seeker wallet:
+
+- Turn on Phantom's Testnet Mode and pick **Solana Devnet**, and unlock Phantom before tapping a button in
+  Owambe, so the wallet answers quickly.
+- Owambe asks the wallet only to sign when it can, then sends the transaction itself through devnet (with
+  backups), so the wallet's own network setting doesn't decide where it lands.
+- Wallets show Owambe with its site, https://owambe-proxy.vercel.app. That site serves
+  `/.well-known/assetlinks.json`, which links it to the app package `com.ritapossible.owambe` signed with the
+  CI build's debug key. Whether a wallet shows Owambe as verified is the wallet's choice; release signing
+  and a listing in the Solana dApp Store are the sure way.
+- The "Continue in your Seeker Wallet" card comes from the Seeker Connect SDK and shows on any phone.
+
 Test money: devnet USDC from [Circle's faucet](https://faucet.circle.com) (mint
 `4zMMC9srt5Ri5X14GAgXhaHii3GnPAEERYPJgZJDncDU`) and a little devnet SOL for fees.
 

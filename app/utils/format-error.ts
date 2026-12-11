@@ -48,8 +48,47 @@ export function isNetworkError(error: unknown): boolean {
   })
 }
 
+/**
+ * Plain words for each way a wallet interaction can fail. Codes come from Seeker Connect, which
+ * talks to any Mobile Wallet Adapter wallet (Phantom, Solflare, Backpack, the Seeker wallet).
+ */
+export const WALLET_MESSAGES: Record<string, string> = {
+  'association-failed': 'Your wallet didn’t open in time. Unlock your wallet app, then tap Try again.',
+  'authorization-declined': 'Your wallet didn’t connect. Tap Try again and approve the connection in your wallet.',
+  cancelled: 'You cancelled. Nothing was sent.',
+  'no-activity': 'Owambe couldn’t open your wallet. Keep Owambe on screen, then tap Try again.',
+  'no-wallet-found': 'No Solana wallet found on this phone. Install Phantom or Solflare, then try again.',
+  'request-declined': 'You declined in your wallet. Nothing was sent.',
+  'session-closed':
+    'Your wallet closed the connection before it finished. Unlock your wallet first, then tap Try again and approve within a minute.',
+}
+
+/** Shown when the wallet has no devnet SOL for the network fee. */
+export const NO_SOL_MESSAGE =
+  'Your wallet needs a little devnet SOL for the network fee. Get free devnet SOL from the Solana faucet, then try again.'
+
+const NO_SOL_PATTERNS = [/no record of a prior credit/i, /insufficient funds for fee/i, /insufficient lamports/i]
+
+/** The Seeker Connect error code on this error, if it is one. */
+export function walletErrorCode(error: unknown): string | undefined {
+  if (!error || typeof error !== 'object' || !('code' in error)) return undefined
+  const code = (error as { code?: unknown }).code
+  if (typeof code !== 'string') return undefined
+  const name = (error as { name?: unknown }).name
+  return name === 'SeekerConnectError' || code in WALLET_MESSAGES || code === 'wallet-error' ? code : undefined
+}
+
+/** True when the failure came from the wallet app or the link to it, so trying again can help. */
+export function isWalletError(error: unknown): boolean {
+  return walletErrorCode(error) !== undefined
+}
+
 /** A message fit to show people: plain words for network trouble, the error's own message otherwise. */
 export function formatError(error: unknown) {
+  const code = walletErrorCode(error)
+  if (code && WALLET_MESSAGES[code]) return WALLET_MESSAGES[code]
+  if (code === 'wallet-error') return `Your wallet reported a problem: ${rawMessage(error).trim() || 'no details'}`
+  if (chain(error).some((e) => NO_SOL_PATTERNS.some((pattern) => pattern.test(rawMessage(e))))) return NO_SOL_MESSAGE
   if (isNetworkError(error)) return NETWORK_MESSAGE
   const message = rawMessage(error).trim()
   return message.length > 0 ? message : 'Unknown error occurred'

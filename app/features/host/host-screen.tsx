@@ -163,13 +163,14 @@ export function HostScreen() {
               <Text style={theme.muted}>Guests see this when they scan your code. You can leave it empty.</Text>
             </Card>
             <Steps />
+            <ErrorText error={error} />
             <Button
               busy={busy}
-              icon="party"
+              icon={error ? 'refresh' : 'party'}
               kind="gold"
               onPress={() => void start()}
               testID="start-party"
-              title="Start the party"
+              title={error ? 'Try again' : 'Start the party'}
             />
             <Text style={[theme.muted, { textAlign: 'center' }]}>
               One wallet approval. It makes sure your wallet can receive USDC.
@@ -184,7 +185,6 @@ export function HostScreen() {
             <AccountFeatureConnect />
           </EmptyState>
         )}
-        <ErrorText error={error} />
       </Screen>
     )
   }
