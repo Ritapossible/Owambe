@@ -1,0 +1,14 @@
+node_modules/
+.env
+.env.*
+!.env.example
+*.keypair.json
+keys/
+dist/
+.vercel/
+.expo/
+android/
+ios/
+*.apk
+*.aab
+coverage/

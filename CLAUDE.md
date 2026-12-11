@@ -1,0 +1,52 @@
+# Owambe — project notes for coding sessions
+
+Owambe lets guests at a Nigerian party "spray" the celebrant in USDC by flicking their phone.
+Each flick sends one note (default ₦1,000) priced in naira with CoinGecko at that moment.
+Entry for the Long Tail hackathon, **Seeker Mobile Apps track** (CoinGecko API x Superteam Earn).
+**Deadline: 15 December 2026, 23:59 UTC** (target: submitted by 17:00 UTC on 15 Dec).
+
+Read `docs/PLAN.md` (schedule and scope), `docs/ARCHITECTURE.md` (how it fits) and
+`docs/DECISIONS.md` (what is settled and why) before changing anything structural.
+
+## Hard rules
+
+- **No server ever holds money or keys.** The guest's USDC stays in the guest's own token account.
+  The pouch is an SPL Token `approve` (capped allowance) to a keypair generated on the guest's phone.
+- **The CoinGecko key never ships in the APK and is never committed.** Only `proxy/` reads it, from
+  the environment. `.env.example` files carry placeholders only. Leaked keys disqualify the entry.
+- **CoinGecko attribution** ("Data by CoinGecko") wherever a CoinGecko number is shown.
+- **Flicks do nothing** until the celebrant's party code is scanned, while the spray button is not held,
+  or when the next note would exceed the remaining allowance.
+- **Every note carries a unique memo** (`owambe:1:<partyId>:<noteNo>:<naira>:<rate>`), otherwise two
+  identical notes in one blockhash window are dropped as duplicates.
+- **Prices round down** to USDC base units (6 decimals). Never over-send.
+- Use `@solana/kit` (v8) and `@solana-program/*`. Do not add `@solana/web3.js` v1. Do not mix them.
+- Mobile Wallet Adapter needs an Android **development build**; it does not run in Expo Go.
+- Network: **devnet**. Devnet USDC mint: `4zMMC9srt5Ri5X14GAgXhaHii3GnPAEERYPJgZJDncDU` (6 decimals).
+- Out of scope until everything else ships: NFC, a party directory, tokens other than USDC, SGT badge.
+
+## Layout
+
+| Path | What |
+| --- | --- |
+| `core/` | Pure TypeScript: pricing, memo, pouch and flick transaction builders, flick detector. Shared by app, scripts and tests. |
+| `proxy/` | Vercel function `GET /api/rate` → `{ ngnPerUsdc, updatedAt, fetchedAt, source }`, 30 s cache. |
+| `scripts/` | `devnet-allowance.ts`: proves approve → notes → cap → sweep → revoke on devnet. |
+| `app/` | Expo React Native app from `npx solana-mobile@latest create` (guest and celebrant modes). |
+| `docs/` | Plan, architecture, decisions. |
+
+## Commands
+
+```bash
+npm install            # from the repo root (npm workspaces)
+npm test               # vitest: core + proxy (core tests run the real SPL Token program in LiteSVM)
+npm run typecheck      # tsc --noEmit across workspaces
+npm run devnet:allowance   # needs a funded devnet keypair, see scripts/README.md
+```
+
+## Conventions
+
+- TypeScript strict. Amounts on chain are `bigint` base units; naira values are integers.
+- Keep business logic in `core/` with tests; the app stays thin.
+- Run `npm test` and `npm run typecheck` before every push.
+- Commit messages: imperative, short subject.
