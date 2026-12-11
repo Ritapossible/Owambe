@@ -1,0 +1,85 @@
+import { useEffect, useRef, useState } from 'react'
+import { Address, Signature } from '@solana/kit'
+import { readReceivedNote, ReceivedNote, summariseParty } from '@owambe/core'
+import { useSeekerWallet } from '@/components/seeker-wallet-provider'
+import { AppConfig } from '@/constants/app-config'
+import { RpcTransaction, toFeedTransaction } from './feed-rpc'
+
+const POLL_MS = 3_000
+
+/**
+ * Watches the celebrant's USDC account and keeps every note for this party. Polls rather than
+ * subscribing because public devnet websockets drop often; a missed poll just catches up next time.
+ */
+export function usePartyFeed({
+  celebrantAta,
+  partyId,
+  startedAt,
+}: {
+  celebrantAta?: Address
+  partyId?: string
+  /** ms; transactions from before the party started are skipped without being fetched */
+  startedAt?: number
+}) {
+  const { client } = useSeekerWallet()
+  const [notes, setNotes] = useState<ReceivedNote[]>([])
+  const [error, setError] = useState<unknown>(null)
+  const newest = useRef<Signature | undefined>(undefined)
+
+  useEffect(() => {
+    if (!celebrantAta || !partyId) return
+    let cancelled = false
+    newest.current = undefined
+    setNotes([])
+
+    let running = false
+    const since = startedAt ? Math.floor(startedAt / 1000) - 120 : 0
+
+    async function poll() {
+      if (running) return
+      running = true
+      try {
+        const sigs = await client.rpc
+          .getSignaturesForAddress(celebrantAta!, { limit: 100, until: newest.current, commitment: 'confirmed' })
+          .send()
+        if (cancelled || sigs.length === 0) return
+        const found: ReceivedNote[] = []
+        // Oldest first, so the ticker reads in order.
+        for (const s of [...sigs].reverse()) {
+          if (s.err) continue
+          if (s.blockTime !== null && s.blockTime !== undefined && Number(s.blockTime) < since) continue
+          const tx = await client.rpc
+            .getTransaction(s.signature, {
+              commitment: 'confirmed',
+              encoding: 'json',
+              maxSupportedTransactionVersion: 0,
+            })
+            .send()
+          if (!tx) continue
+          const note = readReceivedNote(toFeedTransaction(s.signature, tx as unknown as RpcTransaction), {
+            celebrantAta: celebrantAta!,
+            mint: AppConfig.usdcMint,
+            partyId: partyId!,
+          })
+          if (note) found.push(note)
+        }
+        newest.current = sigs[0]!.signature
+        if (!cancelled && found.length) setNotes((prev) => [...prev, ...found])
+        setError(null)
+      } catch (e) {
+        if (!cancelled) setError(e)
+      } finally {
+        running = false
+      }
+    }
+
+    void poll()
+    const timer = setInterval(() => void poll(), POLL_MS)
+    return () => {
+      cancelled = true
+      clearInterval(timer)
+    }
+  }, [celebrantAta, client, partyId, startedAt])
+
+  return { notes, totals: summariseParty(notes), error }
+}

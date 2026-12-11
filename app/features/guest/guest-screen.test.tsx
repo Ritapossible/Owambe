@@ -1,0 +1,150 @@
+import { act, fireEvent, waitFor } from '@testing-library/react-native'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { getBase64Decoder } from '@solana/kit'
+import { AccountState, getTokenEncoder, TOKEN_PROGRAM_ADDRESS } from '@solana-program/token'
+import { SYSTEM_PROGRAM_ADDRESS } from '@solana-program/system'
+import {
+  DEVNET_USDC_MINT,
+  encodePartyCode,
+  nairaToUsdcBaseUnits,
+  parseNoteMemo,
+  SPL_MEMO_PROGRAM_ADDRESS,
+} from '@owambe/core'
+import { AppConfig } from '@/constants/app-config'
+import { GuestScreen } from '@/features/guest/guest-screen'
+import { secureStoreData } from '@/test/native-mocks'
+import { createSeekerWalletMock, renderWithProviders, TEST_ADDRESS } from '@/test/test-utils'
+
+const wallet = vi.hoisted(() => ({ current: null as ReturnType<typeof createSeekerWalletMock> | null }))
+vi.mock('@/components/seeker-wallet-provider', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/components/seeker-wallet-provider')>()),
+  useSeekerWallet: () => wallet.current,
+}))
+
+const CELEBRANT = '9WzDXwBbmkg8ZTbNMqUxvQRAyrZzDsGYdLVL9zYtAWWM'
+const RATE = 1450
+const PARTY = encodePartyCode({ to: CELEBRANT as never, partyId: 'Ab3dEf7h', name: 'Tolu' })
+
+function guestSession() {
+  const raw = secureStoreData.get('owambe.guest.v1')
+  return raw ? JSON.parse(raw) : null
+}
+
+function chainMock() {
+  const w = createSeekerWalletMock()
+  const sent: string[] = []
+  Object.assign(w.client.rpc, {
+    getTokenAccountBalance: vi.fn(() => ({ send: async () => ({ value: { amount: '100000000' } }) })),
+    getSignatureStatuses: vi.fn((sigs: string[]) => ({
+      send: async () => ({ value: sigs.map(() => ({ confirmationStatus: 'confirmed', err: null })) }),
+    })),
+    getBalance: vi.fn(() => ({ send: async () => ({ value: 2_000_000n }) })),
+    getLatestBlockhash: vi.fn(() => ({
+      send: async () => ({
+        value: { blockhash: 'EtWTRABZaYq6iMfeYKouRu166VU2xqa1wcaWoxPkrZBG', lastValidBlockHeight: 100n },
+      }),
+    })),
+    // The guest's USDC account, with the pouch key from secure storage as its delegate.
+    getAccountInfo: vi.fn(() => ({
+      send: async () => {
+        const data = getTokenEncoder().encode({
+          mint: DEVNET_USDC_MINT,
+          owner: TEST_ADDRESS,
+          amount: 100_000_000n,
+          delegate: guestSession()?.phoneKey ?? null,
+          state: AccountState.Initialized,
+          isNative: null,
+          delegatedAmount: nairaToUsdcBaseUnits(10_000, RATE),
+          closeAuthority: null,
+        })
+        return { value: { data: [getBase64Decoder().decode(data), 'base64'] } }
+      },
+    })),
+    sendTransaction: vi.fn((wire: string) => ({ send: async () => void sent.push(wire) })),
+  })
+  return Object.assign(w, { sent })
+}
+
+describe('GuestScreen', () => {
+  beforeEach(() => {
+    secureStoreData.clear()
+    AppConfig.rateUrl = 'https://rate.test/api/rate'
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () =>
+        Response.json({
+          ngnPerUsdc: RATE,
+          updatedAt: 1,
+          fetchedAt: 1,
+          ageMs: 1_000,
+          stale: false,
+          attribution: 'Data by CoinGecko',
+        }),
+      ),
+    )
+  })
+  afterEach(() => vi.unstubAllGlobals())
+
+  it('joins with a pasted code, fills the pouch in one approval, then sprays a note without the wallet', async () => {
+    const w = (wallet.current = chainMock())
+    const screen = await renderWithProviders(<GuestScreen />)
+
+    await fireEvent.changeText(await screen.findByLabelText('Party code'), PARTY)
+    await fireEvent.press(screen.getByRole('button', { name: 'Join with this code' }))
+    expect(await screen.findByText('Spray Tolu')).toBeTruthy()
+
+    await fireEvent.changeText(screen.getByLabelText('Your name on the notes'), 'Ada')
+    await screen.findByText(/is 6\.89 USDC right now/)
+    await act(async () => {
+      await fireEvent.press(screen.getByTestId('arm-pouch'))
+    })
+
+    // One wallet approval: create the celebrant's account if needed, approve the cap, fund fees, memo.
+    await waitFor(() => expect(w.sendTransactions).toHaveBeenCalledOnce())
+    const [ixs] = w.sendTransactions.mock.calls[0]
+    expect(ixs.map((ix: { programAddress: string }) => ix.programAddress)).toEqual([
+      'ATokenGPvbdGVxr1b2hvZbsiqW5xWH25efTNsLJA8knL',
+      TOKEN_PROGRAM_ADDRESS,
+      SYSTEM_PROGRAM_ADDRESS,
+      SPL_MEMO_PROGRAM_ADDRESS,
+    ])
+    const session = guestSession()
+    expect(session).toMatchObject({
+      pouchNaira: 10_000,
+      noteNaira: 1_000,
+      sprayerName: 'Ada',
+      guestWallet: TEST_ADDRESS,
+    })
+    expect(session.phoneSecret).toHaveLength(44)
+
+    // Spray in tap mode: the pouch key signs, the wallet is not asked again.
+    expect(await screen.findByText('Spraying Tolu')).toBeTruthy()
+    await fireEvent(screen.getByTestId('tap-mode'), 'valueChange', true)
+    await screen.findByText('₦10,000')
+    await act(async () => {
+      await fireEvent.press(screen.getByTestId('spray-button'))
+    })
+    await waitFor(() => expect(w.sent).toHaveLength(1))
+    expect(w.sendTransactions).toHaveBeenCalledOnce()
+    const memo = parseNoteMemo(Buffer.from(w.sent[0]!, 'base64').toString('latin1'))
+    expect(memo).toMatchObject({ partyId: 'Ab3dEf7h', noteNo: 1, naira: 1000, rate: RATE, name: 'Ada' })
+    expect(guestSession().noteNo).toBe(1)
+  })
+
+  it('refuses to spray your own party', async () => {
+    wallet.current = chainMock()
+    const screen = await renderWithProviders(<GuestScreen />)
+    const own = encodePartyCode({ to: TEST_ADDRESS, partyId: 'Ab3dEf7h' })
+    await fireEvent.changeText(await screen.findByLabelText('Party code'), own)
+    await fireEvent.press(screen.getByRole('button', { name: 'Join with this code' }))
+    expect(await screen.findByText(/your own party code/)).toBeTruthy()
+  })
+
+  it('says so when the code is not an Owambe code', async () => {
+    wallet.current = chainMock()
+    const screen = await renderWithProviders(<GuestScreen />)
+    await fireEvent.changeText(await screen.findByLabelText('Party code'), 'https://example.com')
+    await fireEvent.press(screen.getByRole('button', { name: 'Join with this code' }))
+    expect(await screen.findByText('That isn’t an Owambe party code.')).toBeTruthy()
+  })
+})
