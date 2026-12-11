@@ -12,8 +12,11 @@ export class AppConfig {
   static networks: SolanaCluster[] = [
     createSolanaDevnet({ url: process.env.EXPO_PUBLIC_RPC_URL || 'https://api.devnet.solana.com' }),
   ]
-  /** The rate proxy's /api/rate address, e.g. https://owambe-rate.vercel.app/api/rate */
-  static rateUrl: string = process.env.EXPO_PUBLIC_RATE_URL ?? ''
+  /**
+   * The rate proxy's /api/rate address. Defaults to the deployed proxy (proxy/ on Vercel), so a
+   * build made without EXPO_PUBLIC_RATE_URL still gets the naira rate.
+   */
+  static rateUrl: string = process.env.EXPO_PUBLIC_RATE_URL || 'https://owambe-proxy.vercel.app/api/rate'
   static usdcMint: Address = DEVNET_USDC_MINT
   static explorerSuffix = '?cluster=devnet'
   /** Pouch sizes and note sizes offered to guests, in naira. */

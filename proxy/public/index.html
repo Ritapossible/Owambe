@@ -240,7 +240,7 @@
 <header class="nav">
   <div class="wrap">
     <a class="brand" href="/" aria-label="Owambe home"><img src="/logo.svg" alt="" width="40" height="40">Owambe</a>
-    <a class="btn btn-outline" href="#get" data-apk>Get the app
+    <a class="btn btn-outline" href="https://github.com/Ritapossible/Owambe/releases/latest/download/owambe.apk" data-apk>Get the app
       <svg class="arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M7 17L17 7M9 7h8v8"/></svg></a>
   </div>
 </header>
@@ -272,7 +272,7 @@
         <h1>Spray money.<br><span class="mark">No cash</span><br>needed.</h1>
         <p class="lede">Flick your phone and a note lands on the celebrant's screen, priced in naira and paid in USDC. One approval fills your pouch. The pouch has a limit you choose.</p>
         <div class="ctas">
-          <a class="btn btn-dark" href="#get" data-apk><span data-apk-label>Download the Android app</span>
+          <a class="btn btn-dark" href="https://github.com/Ritapossible/Owambe/releases/latest/download/owambe.apk" data-apk><span data-apk-label>Download the Android app</span>
             <svg class="arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M6 13l6 6 6-6"/></svg></a>
           <a class="btn btn-ghost" href="#demo">Watch the demo
             <svg class="arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M7 17L17 7M9 7h8v8"/></svg></a>
@@ -437,7 +437,7 @@
     <div class="wrap">
       <p class="mono">Built for the owambe. Open source.</p>
       <h2>Make it rain, the safe way.</h2>
-      <a class="btn btn-dark" href="https://github.com/Ritapossible/Owambe/releases" data-apk><span data-apk-label>Download the Android app</span>
+      <a class="btn btn-dark" href="https://github.com/Ritapossible/Owambe/releases/latest/download/owambe.apk" data-apk><span data-apk-label>Download the Android app</span>
         <svg class="arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M6 13l6 6 6-6"/></svg></a>
       <p class="fine" id="apkNote">Android APK · Solana devnet</p>
     </div>
@@ -449,7 +449,7 @@
     <a class="brand" href="/"><img src="/logo.svg" alt="" width="40" height="40">Owambe</a>
     <nav>
       <a href="https://github.com/Ritapossible/Owambe" target="_blank" rel="noopener">Source code ↗</a>
-      <a href="#get" data-apk>Android app ↓</a>
+      <a href="https://github.com/Ritapossible/Owambe/releases/latest/download/owambe.apk" data-apk>Android app ↓</a>
       <a href="/api/rate" target="_blank" rel="noopener">Rate API ↗</a>
       <a href="https://www.coingecko.com/" target="_blank" rel="noopener">Price data by CoinGecko ↗</a>
     </nav>
@@ -589,22 +589,18 @@
   loadRate();
   setInterval(loadRate, 60_000);
 
-  // --- Download button: the newest GitHub release's APK, when there is one ---------------
+  // --- Download buttons ---------------------------------------------------------------------
+  // The buttons already link to the newest build (CI republishes it on every green build of
+  // main). This only adds its size and date to the note under the last button.
   const apkNote = document.getElementById('apkNote');
   fetch(`https://api.github.com/repos/${REPO}/releases/latest`, { headers: { accept: 'application/vnd.github+json' } })
     .then((r) => (r.ok ? r.json() : null))
     .then((rel) => {
-      const apk = rel && (rel.assets || []).find((a) => /\.apk$/i.test(a.name));
-      if (apk) {
-        const mb = Math.round(apk.size / 1e6);
-        document.querySelectorAll('[data-apk]').forEach((a) => { a.href = apk.browser_download_url; });
-        apkNote.textContent = `Android APK · ${mb} MB · ${rel.tag_name} · Solana devnet`;
-      } else {
-        document.querySelectorAll('[data-apk-label]').forEach((s) => (s.textContent = 'Android app coming soon'));
-        // Until the first release, the hero and nav buttons scroll down to this note.
-        document.querySelector('.band [data-apk]').href = `https://github.com/${REPO}`;
-        apkNote.textContent = 'The first APK release is on its way. Follow along on GitHub.';
-      }
+      const apk = rel && (rel.assets || []).find((a) => a.name === 'owambe.apk');
+      if (!apk) return;
+      const mb = Math.max(1, Math.round(apk.size / 1e6));
+      const day = new Date(apk.updated_at).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
+      apkNote.textContent = `Android APK · ${mb} MB · built ${day} · Solana devnet`;
     })
     .catch(() => {});
 

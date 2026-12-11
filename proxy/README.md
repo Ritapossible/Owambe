@@ -22,6 +22,6 @@ The Owambe home page (`public/`, plain HTML with no build step) and one Vercel f
 ## Website
 
 `public/index.html` is the landing page, with the logo (`logo.svg`, also the favicon), home-screen
-icons and a link-preview image. It reads the live rate from `/api/rate`, and its download buttons point
-at the newest GitHub release's APK once one exists. To show the demo video, put its YouTube id in
+icons and a link-preview image. It reads the live rate from `/api/rate`, and its download buttons link
+to `releases/latest/download/owambe.apk`, which CI republishes on every green build of main. To show the demo video, put its YouTube id in
 `VIDEO_ID` near the top of the page's script.

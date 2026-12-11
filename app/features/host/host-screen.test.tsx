@@ -1,6 +1,6 @@
 import AsyncStorage from '@react-native-async-storage/async-storage'
 import { act, fireEvent, waitFor } from '@testing-library/react-native'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { parsePartyCode } from '@owambe/core'
 import { HostScreen } from '@/features/host/host-screen'
 import { createSeekerWalletMock, renderWithProviders, TEST_ADDRESS } from '@/test/test-utils'
@@ -29,7 +29,15 @@ describe('HostScreen', () => {
     secureStoreData.clear()
     await AsyncStorage.clear()
     wallet.current = withPartyRpc(createSeekerWalletMock())
+    // The celebrant screen reads the rate too; keep it off the network.
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () =>
+        Response.json({ ngnPerUsdc: 1450, updatedAt: 1, fetchedAt: 1, ageMs: 0, stale: false, attribution: 'x' }),
+      ),
+    )
   })
+  afterEach(() => vi.unstubAllGlobals())
 
   it('starts a party with one wallet approval and shows a party code for this wallet', async () => {
     const screen = await renderWithProviders(<HostScreen />)

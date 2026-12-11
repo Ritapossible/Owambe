@@ -90,8 +90,11 @@ npm run android             # development build on a connected device or emulato
 ```
 
 No Android SDK? Every push to `main` builds an installable APK on GitHub Actions
-([.github/workflows/ci.yml](.github/workflows/ci.yml)): open the run and download the `owambe-apk` artifact.
-Set `EXPO_PUBLIC_RATE_URL` under the repository's Actions **variables** first so the APK knows the proxy.
+([.github/workflows/ci.yml](.github/workflows/ci.yml)) and publishes it as the
+[latest release](https://github.com/Ritapossible/Owambe/releases/latest), so this link always gets the newest
+build without signing in: https://github.com/Ritapossible/Owambe/releases/latest/download/owambe.apk
+The APK gets its naira rate from the deployed proxy (https://owambe-proxy.vercel.app/api/rate); set the
+`EXPO_PUBLIC_RATE_URL` Actions **variable** to point it at another one.
 
 Test money: devnet USDC from [Circle's faucet](https://faucet.circle.com) (mint
 `4zMMC9srt5Ri5X14GAgXhaHii3GnPAEERYPJgZJDncDU`) and a little devnet SOL for fees.
