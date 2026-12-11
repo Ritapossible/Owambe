@@ -33,6 +33,7 @@ Read `docs/PLAN.md` (schedule and scope), `docs/ARCHITECTURE.md` (how it fits) a
 | --- | --- |
 | `core/` | Pure TypeScript: pricing, memo, pouch and note transaction builders, on-phone signing, celebrant feed reader, flick detector. Shared by app, scripts and tests. |
 | `proxy/` | Vercel function `GET /api/rate` → `{ ngnPerUsdc, updatedAt, fetchedAt, ageMs, stale, source, attribution }`, 30 s cache. |
+| `proxy/public/` | The Owambe home page and logo, served as static files by the same Vercel project. No build step. |
 | `scripts/` | `devnet-allowance.ts`: proves approve → notes → cap → sweep → revoke on devnet. |
 | `app/` | Expo app from the Solana Mobile `expo-kit-minimal` template. Its own npm project (not a workspace); imports `@owambe/core` via `file:../core`, and `metro.config.js` resolves core's packages from `app/node_modules`. |
 | `app/features/host/` | Celebrant: start party (one approval), QR code, live total read from chain, top sprayers. |

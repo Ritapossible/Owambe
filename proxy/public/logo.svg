@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="Owambe">
+  <title>Owambe</title>
+  <rect width="64" height="64" rx="16" fill="#3B0A57"/>
+  <!-- Three naira notes fanned out like a spray, pivoting from the bottom. -->
+  <g transform="rotate(-26 32 54)">
+    <rect x="23" y="20" width="18" height="32" rx="3" fill="#FFF8E7"/>
+    <rect x="25.5" y="22.5" width="13" height="27" rx="1.5" fill="none" stroke="#3B0A57" stroke-opacity=".25" stroke-width="1.2"/>
+  </g>
+  <g transform="rotate(26 32 54)">
+    <rect x="23" y="20" width="18" height="32" rx="3" fill="#3FA66B"/>
+    <rect x="25.5" y="22.5" width="13" height="27" rx="1.5" fill="none" stroke="#FFF8E7" stroke-opacity=".45" stroke-width="1.2"/>
+  </g>
+  <rect x="23" y="18" width="18" height="32" rx="3" fill="#F2B705"/>
+  <rect x="25.5" y="20.5" width="13" height="27" rx="1.5" fill="none" stroke="#3B0A57" stroke-opacity=".35" stroke-width="1.2"/>
+  <!-- Naira sign: N with two bars. -->
+  <g fill="none" stroke="#3B0A57" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M28 40.5V27.5l8 13V27.5"/>
+    <path d="M25.8 32h12.4M25.8 36h12.4"/>
+  </g>
+  <!-- Celebration sparkle. -->
+  <path d="M51 6.5l1.6 4.4 4.4 1.6-4.4 1.6L51 18.5l-1.6-4.4-4.4-1.6 4.4-1.6z" fill="#F2B705"/>
+  <circle cx="12.5" cy="13" r="2" fill="#F2B705" fill-opacity=".8"/>
+</svg>

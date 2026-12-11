@@ -1,0 +1,631 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Owambe · Spray money at the party, no cash needed</title>
+<meta name="description" content="Owambe lets guests spray money at a Nigerian party by flicking their phone. Each note is priced in naira and paid in USDC on Solana, from a pouch with a limit you set.">
+<meta name="theme-color" content="#3B0A57">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="icon" href="/favicon-48.png" sizes="48x48" type="image/png">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Owambe · Spray money at the party">
+<meta property="og:description" content="Flick your phone. Notes land in naira, paid in USDC on Solana.">
+<meta property="og:image" content="/og.png">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400;12..96,500;12..96,700;12..96,800&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --cream: #FFF8E7;
+    --paper: #F6EEDB;
+    --ink: #1E1024;
+    --muted: #6E5B78;
+    --line: #E4D6B8;
+    --purple: #3B0A57;
+    --purple-2: #5B2A7A;
+    --night: #1A0826;
+    --gold: #F2B705;
+    --gold-deep: #C98F00;
+    --green: #2E7D4F;
+    --note-200: #1F6F8B;
+    --note-500: #2E7D4F;
+    --note-1000: #6B2D8C;
+    --display: "Bricolage Grotesque", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    --mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+    --pad: clamp(20px, 5vw, 56px);
+    --max: 1120px;
+  }
+  * { box-sizing: border-box; }
+  html { -webkit-text-size-adjust: 100%; scroll-behavior: smooth; }
+  body { margin: 0; background: var(--cream); color: var(--ink); font-family: var(--display); font-size: 18px; line-height: 1.55; overflow-x: hidden; }
+  a { color: inherit; }
+  img, svg { display: block; }
+  .wrap { max-width: var(--max); margin: 0 auto; padding: 0 var(--pad); }
+  .mono { font-family: var(--mono); font-size: 13px; letter-spacing: .14em; text-transform: uppercase; }
+  .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+
+  /* Headlines: big, tight, heavy. */
+  h1, h2, h3 { font-weight: 800; letter-spacing: -.045em; line-height: .95; margin: 0; }
+  h1 { font-size: clamp(52px, 11vw, 112px); }
+  h2 { font-size: clamp(42px, 8.5vw, 88px); }
+  h3 { font-size: 24px; letter-spacing: -.02em; line-height: 1.15; }
+  .mark { background: linear-gradient(transparent 58%, var(--gold) 58%, var(--gold) 92%, transparent 92%); padding: 0 .04em; }
+  .lede { font-size: clamp(19px, 2.4vw, 24px); color: var(--muted); max-width: 34ch; margin: 28px 0 0; line-height: 1.45; }
+
+  /* Buttons */
+  .btn { display: inline-flex; align-items: center; gap: 14px; border-radius: 999px; padding: 20px 30px; font: 700 18px/1 var(--display); text-decoration: none; border: 0; cursor: pointer; transition: transform .15s ease, background .15s ease; }
+  .btn:active { transform: scale(.97); }
+  .btn-dark { background: var(--ink); color: var(--cream); }
+  .btn-dark:hover { background: var(--purple); }
+  .btn-ghost { background: transparent; color: var(--ink); padding: 20px 8px; }
+  .btn-ghost:hover { text-decoration: underline; }
+  .btn-outline { border: 1.5px solid #CDBF9F; background: transparent; color: var(--ink); padding: 14px 22px; font-size: 16px; }
+  .btn-outline:hover { border-color: var(--ink); }
+  .arrow { width: 18px; height: 18px; flex: none; }
+  .ctas { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 24px; margin-top: 36px; }
+  .fine { color: var(--muted); font-size: 15px; margin-top: 22px; }
+
+  /* Nav */
+  header.nav { position: sticky; top: 0; z-index: 20; background: color-mix(in srgb, var(--cream) 88%, transparent); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); }
+  header.nav .wrap { display: flex; align-items: center; justify-content: space-between; height: 76px; }
+  .brand { display: flex; align-items: center; gap: 12px; text-decoration: none; font-weight: 800; font-size: 28px; letter-spacing: -.04em; }
+  .brand img { width: 40px; height: 40px; }
+
+  /* Hero */
+  .hero { padding: 8px 0 72px; position: relative; }
+  .stage { position: relative; height: clamp(340px, 62vw, 460px); margin: 0 auto 8px; touch-action: none; user-select: none; -webkit-user-select: none; }
+  .rings { position: absolute; inset: 0; display: grid; place-items: center; pointer-events: none; }
+  .rings i { position: absolute; border: 1px solid var(--line); border-radius: 50%; }
+  .rings i:nth-child(1) { width: min(92%, 440px); aspect-ratio: 1; }
+  .rings i:nth-child(2) { width: min(64%, 300px); aspect-ratio: 1; }
+  .rings i:nth-child(3) { width: min(36%, 170px); aspect-ratio: 1; border-style: dashed; }
+  .stage-note { position: absolute; top: 4px; right: 0; text-align: right; color: var(--muted); font-family: var(--mono); font-size: 12px; line-height: 1.6; }
+  .stage-hint { position: absolute; top: 4px; left: 0; display: flex; align-items: center; gap: 10px; color: var(--muted); }
+  .stage-count { position: absolute; bottom: 6px; left: 0; color: var(--muted); }
+  .stage-count b { color: var(--ink); font-family: var(--display); font-size: 20px; letter-spacing: -.02em; text-transform: none; }
+
+  /* A naira-style note, drawn in CSS so it stays crisp at any size. */
+  .note { --c: var(--note-500); position: absolute; left: 50%; top: 50%; width: min(78vw, 360px); aspect-ratio: 2.1; margin-left: calc(min(78vw, 360px) / -2); margin-top: calc(min(78vw, 360px) / -4.2); border-radius: 14px; background:
+      radial-gradient(120% 140% at 0% 0%, rgba(255,255,255,.22), transparent 55%),
+      repeating-linear-gradient(115deg, rgba(255,255,255,.05) 0 2px, transparent 2px 9px),
+      var(--c);
+    color: var(--cream); box-shadow: 0 30px 60px -24px rgba(30,16,36,.55), 0 2px 0 rgba(255,255,255,.15) inset; cursor: grab; will-change: transform; transform: rotate(-6deg); }
+  .note:active { cursor: grabbing; }
+  .note::before { content: ""; position: absolute; inset: 9px; border: 2px solid rgba(242,183,5,.85); border-radius: 8px; }
+  .note .n-top { position: absolute; top: 20px; left: 24px; right: 24px; display: flex; justify-content: space-between; font-family: var(--mono); font-size: 11px; letter-spacing: .16em; opacity: .85; }
+  .note .n-val { position: absolute; left: 24px; bottom: 16px; font-weight: 800; font-size: clamp(40px, 11vw, 58px); letter-spacing: -.04em; line-height: 1; }
+  .note .n-seal { position: absolute; right: 22px; bottom: 20px; width: 56px; height: 56px; border-radius: 50%; background: var(--gold); box-shadow: 0 0 0 5px rgba(242,183,5,.25); }
+  .note .n-seal::after { content: "₦"; position: absolute; inset: 0; display: grid; place-items: center; color: var(--purple); font-weight: 800; font-size: 22px; }
+  .note.leave { transition: transform .55s cubic-bezier(.2,.7,.3,1), opacity .55s ease; opacity: 0; }
+  .note.enter { animation: enter .45s cubic-bezier(.2,.9,.3,1.2); }
+  @keyframes enter { from { transform: translateY(80px) rotate(4deg) scale(.85); opacity: 0; } }
+
+  .chips { display: flex; gap: 8px; justify-content: center; margin: 4px 0 0; }
+  .chip { font: 700 15px/1 var(--display); padding: 10px 16px; border-radius: 999px; border: 1.5px solid #CDBF9F; background: transparent; color: var(--ink); cursor: pointer; }
+  .chip[aria-pressed="true"] { background: var(--ink); border-color: var(--ink); color: var(--cream); }
+
+  .eyebrow { display: flex; align-items: center; gap: 12px; margin: 40px 0 26px; color: var(--muted); }
+  .dot { width: 10px; height: 10px; border-radius: 50%; background: var(--green); box-shadow: 0 0 0 4px rgba(46,125,79,.15); flex: none; }
+
+  /* Falling notes layer */
+  #rain { position: fixed; inset: 0; pointer-events: none; z-index: 50; overflow: hidden; }
+  .drop { position: absolute; top: -80px; width: 86px; height: 42px; border-radius: 5px; background: var(--c); box-shadow: 0 6px 12px rgba(30,16,36,.25); color: var(--cream); font: 800 14px/42px var(--display); text-align: center; animation: fall var(--d) cubic-bezier(.45,.05,.75,.6) forwards; }
+  .drop::before { content: ""; position: absolute; inset: 3px; border: 1.5px solid var(--gold); border-radius: 3px; }
+  @keyframes fall {
+    0% { transform: translate(0, 0) rotate(var(--r0)) scaleY(1); }
+    20% { transform: translate(var(--sw), 22vh) rotate(calc(var(--r0) + var(--spin) * .2)) scaleY(.55); }
+    40% { transform: translate(0, 44vh) rotate(calc(var(--r0) + var(--spin) * .4)) scaleY(1); }
+    60% { transform: translate(calc(var(--sw) * -1), 66vh) rotate(calc(var(--r0) + var(--spin) * .6)) scaleY(.55); }
+    80% { transform: translate(0, 88vh) rotate(calc(var(--r0) + var(--spin) * .8)) scaleY(1); }
+    100% { transform: translate(var(--sw), 112vh) rotate(calc(var(--r0) + var(--spin))) scaleY(.6); }
+  }
+
+  /* Facts strip */
+  .strip { border-top: 1px solid var(--line); padding: 22px 0; }
+  .strip ul { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 10px 28px; color: var(--muted); font-size: 16px; }
+  .strip li { display: flex; align-items: center; gap: 10px; }
+
+  /* Dark section: how it works */
+  .dark { background: var(--night); color: var(--cream); padding: 96px 0; position: relative; overflow: hidden; }
+  .dark .mono { color: var(--gold); }
+  .dark .lede { color: #C9B8D3; }
+  .steps { display: grid; gap: 18px; margin-top: 64px; counter-reset: step; }
+  .step { display: grid; grid-template-columns: 1fr; gap: 22px; padding: 28px; border-radius: 22px; background: rgba(255,248,231,.05); border: 1px solid rgba(255,248,231,.1); }
+  .step .num { font-family: var(--mono); color: var(--gold); font-size: 13px; letter-spacing: .14em; }
+  .step h3 { margin: 10px 0 10px; font-size: 30px; }
+  .step p { margin: 0; color: #C9B8D3; }
+  .art { height: 170px; border-radius: 16px; background: rgba(255,248,231,.04); display: grid; place-items: center; position: relative; overflow: hidden; }
+  @media (min-width: 860px) {
+    .steps { grid-template-columns: repeat(3, 1fr); }
+  }
+
+  /* Step art */
+  .phone { width: 92px; height: 160px; border-radius: 18px; border: 3px solid rgba(255,248,231,.7); position: relative; top: 26px; background: #2A1238; }
+  .phone::before { content: ""; position: absolute; top: 7px; left: 50%; width: 22px; height: 4px; margin-left: -11px; border-radius: 4px; background: rgba(255,248,231,.4); }
+  .qr { position: absolute; inset: 22px 12px auto; aspect-ratio: 1; background:
+      conic-gradient(from 90deg at 30% 30%, var(--cream) 25%, transparent 0) 0 0/12px 12px,
+      var(--purple-2); border-radius: 6px; border: 4px solid var(--cream); }
+  .pouch { width: 128px; display: grid; gap: 10px; }
+  .pouch .bar { height: 14px; border-radius: 99px; background: rgba(255,248,231,.12); overflow: hidden; }
+  .pouch .bar i { display: block; height: 100%; width: 64%; background: var(--gold); border-radius: 99px; }
+  .pouch .lbl { display: flex; justify-content: space-between; font-family: var(--mono); font-size: 11px; color: #C9B8D3; }
+  .pouch .big { font-weight: 800; font-size: 34px; letter-spacing: -.03em; color: var(--cream); line-height: 1; }
+  .flick { position: relative; width: 100%; height: 100%; }
+  .flick .phone { position: absolute; left: 50%; margin-left: -46px; top: 40px; transform-origin: 50% 100%; animation: flick 2.4s ease-in-out infinite; }
+  .flick .mini { position: absolute; left: 50%; top: 18px; width: 46px; height: 22px; margin-left: -23px; border-radius: 3px; background: var(--note-500); border: 1.5px solid var(--gold); opacity: 0; animation: launch 2.4s ease-out infinite; }
+  .flick .mini.b { animation-delay: .25s; background: var(--note-1000); }
+  @keyframes flick { 0%, 40%, 100% { transform: rotate(0); } 48% { transform: rotate(-16deg); } 56% { transform: rotate(10deg); } 64% { transform: rotate(0); } }
+  @keyframes launch { 0%, 50% { opacity: 0; transform: translate(0, 40px) rotate(0); } 58% { opacity: 1; } 100% { opacity: 0; transform: translate(70px, -30px) rotate(40deg); } }
+
+  /* Rate */
+  .rate { padding: 96px 0; }
+  .rate-card { margin-top: 48px; border-radius: 28px; background: #fff; border: 1px solid var(--line); padding: clamp(24px, 4vw, 44px); display: grid; gap: 28px; }
+  @media (min-width: 860px) { .rate-card { grid-template-columns: 1.1fr 1fr; align-items: end; } }
+  .rate-num { font-weight: 800; font-size: clamp(56px, 12vw, 104px); letter-spacing: -.05em; line-height: .9; color: var(--purple); font-variant-numeric: tabular-nums; }
+  .rate-num small { font-size: .28em; letter-spacing: -.01em; color: var(--muted); font-weight: 500; }
+  .rate-meta { color: var(--muted); font-size: 15px; margin-top: 14px; display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+  .live { display: inline-flex; align-items: center; gap: 8px; font-family: var(--mono); font-size: 12px; letter-spacing: .1em; text-transform: uppercase; }
+  .live::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--green); animation: pulse 1.6s ease-in-out infinite; }
+  .live.off::before { background: #B3261E; animation: none; }
+  @keyframes pulse { 50% { opacity: .3; } }
+  .examples { list-style: none; margin: 0; padding: 0; display: grid; gap: 0; }
+  .examples li { display: flex; justify-content: space-between; padding: 14px 0; border-bottom: 1px solid var(--line); font-size: 18px; }
+  .examples li:last-child { border-bottom: 0; }
+  .examples b { font-variant-numeric: tabular-nums; }
+  .credit { margin-top: 18px; font-size: 15px; color: var(--muted); }
+  .credit a { color: var(--purple); font-weight: 700; }
+
+  /* Controls */
+  .controls { background: var(--paper); padding: 96px 0; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); }
+  .rules { margin-top: 56px; border-top: 1px solid #D9CBA8; }
+  .rule { display: grid; grid-template-columns: 56px 1fr; gap: 20px; padding: 30px 0; border-bottom: 1px solid #D9CBA8; }
+  .rule svg { width: 40px; height: 40px; stroke: var(--ink); fill: none; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+  .rule h3 { margin-bottom: 8px; }
+  .rule p { margin: 0; color: var(--muted); max-width: 60ch; }
+  @media (min-width: 860px) { .rules { display: grid; grid-template-columns: repeat(2, 1fr); column-gap: 56px; } }
+
+  /* Video */
+  .video { padding: 96px 0 40px; }
+  .frame { margin-top: 44px; aspect-ratio: 16 / 9; border-radius: 24px; overflow: hidden; background: var(--night); position: relative; display: grid; place-items: center; color: var(--cream); text-align: center; }
+  .frame iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; }
+  .frame .play { width: 84px; height: 84px; border-radius: 50%; background: var(--gold); display: grid; place-items: center; margin: 0 auto 18px; }
+  .frame .play svg { width: 30px; height: 30px; margin-left: 5px; fill: var(--ink); }
+  .frame p { margin: 0; color: #C9B8D3; font-size: 16px; padding: 0 20px; }
+
+  /* FAQ */
+  .faq { padding: 72px 0 104px; }
+  .faq details { border-bottom: 1px solid var(--line); }
+  .faq details:first-of-type { border-top: 1px solid var(--line); margin-top: 44px; }
+  .faq summary { list-style: none; cursor: pointer; display: flex; justify-content: space-between; align-items: center; gap: 20px; padding: 26px 0; font-size: clamp(20px, 2.6vw, 24px); font-weight: 500; letter-spacing: -.015em; }
+  .faq summary::-webkit-details-marker { display: none; }
+  .faq summary::after { content: ""; width: 18px; height: 18px; flex: none; background: linear-gradient(var(--ink), var(--ink)) center/100% 2px no-repeat, linear-gradient(var(--ink), var(--ink)) center/2px 100% no-repeat; transition: transform .2s ease; }
+  .faq details[open] summary::after { transform: rotate(45deg); }
+  .faq details p { margin: -6px 0 26px; color: var(--muted); max-width: 68ch; }
+
+  /* Gold band */
+  .band { background: var(--gold); padding: 104px 0; position: relative; overflow: hidden; }
+  .band .mono { color: var(--ink); opacity: .75; }
+  .band h2 { margin: 26px 0 40px; max-width: 12ch; position: relative; }
+  .band .ghost { position: absolute; right: -70px; bottom: -90px; width: min(70vw, 420px); stroke: var(--ink); fill: none; stroke-width: 7; opacity: .1; transform: rotate(-12deg); pointer-events: none; }
+  .band .fine { color: rgba(30,16,36,.7); }
+
+  /* Footer */
+  footer { padding: 64px 0 48px; }
+  footer nav { display: flex; flex-wrap: wrap; gap: 12px 30px; margin: 30px 0 34px; }
+  footer nav a { color: var(--muted); text-decoration: none; font-size: 17px; }
+  footer nav a:hover { color: var(--ink); text-decoration: underline; }
+  footer small { display: block; color: var(--muted); font-size: 14px; line-height: 1.7; }
+
+  .reveal { opacity: 0; transform: translateY(24px); transition: opacity .7s ease, transform .7s ease; }
+  .reveal.in { opacity: 1; transform: none; }
+
+  @media (min-width: 860px) {
+    .hero-grid { display: grid; grid-template-columns: 1.05fr 1fr; gap: 40px; align-items: center; }
+    .hero-grid .stage-col { order: 2; }
+    .hero-grid .stage { height: 500px; }
+    .hero-copy { order: 1; }
+    .hero-copy .eyebrow { margin-top: 0; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after { animation: none !important; transition: none !important; }
+    .reveal { opacity: 1; transform: none; }
+    html { scroll-behavior: auto; }
+  }
+</style>
+</head>
+<body>
+<header class="nav">
+  <div class="wrap">
+    <a class="brand" href="/" aria-label="Owambe home"><img src="/logo.svg" alt="" width="40" height="40">Owambe</a>
+    <a class="btn btn-outline" href="#get" data-apk>Get the app
+      <svg class="arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M7 17L17 7M9 7h8v8"/></svg></a>
+  </div>
+</header>
+
+<main>
+  <section class="hero">
+    <div class="wrap hero-grid">
+      <div class="stage-col">
+      <div class="stage" id="stage" aria-label="Try it: drag or flick the note to spray it">
+        <div class="rings" aria-hidden="true"><i></i><i></i><i></i></div>
+        <div class="stage-note" aria-hidden="true">Spray like always.<br>Minus the bundle of cash.</div>
+        <div class="note" id="note" role="button" tabindex="0" aria-label="Spray this note">
+          <div class="n-top"><span>OWAMBE</span><span>SPRAY NOTE</span></div>
+          <div class="n-val" id="noteVal">₦500</div>
+          <div class="n-seal" aria-hidden="true"></div>
+        </div>
+        <div class="stage-count mono" aria-live="polite">Sprayed here <b id="count">₦0</b></div>
+        <div class="stage-hint mono" aria-hidden="true"><svg class="arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M12 19V5M6 11l6-6 6 6"/></svg>Flick to spray</div>
+      </div>
+      <div class="chips" role="group" aria-label="Note size">
+        <button class="chip" data-v="200" aria-pressed="false">₦200</button>
+        <button class="chip" data-v="500" aria-pressed="true">₦500</button>
+        <button class="chip" data-v="1000" aria-pressed="false">₦1,000</button>
+      </div>
+      </div>
+
+      <div class="hero-copy">
+        <div class="eyebrow mono"><span class="dot"></span>Party money, the Naija way</div>
+        <h1>Spray money.<br><span class="mark">No cash</span><br>needed.</h1>
+        <p class="lede">Flick your phone and a note lands on the celebrant's screen, priced in naira and paid in USDC. One approval fills your pouch. The pouch has a limit you choose.</p>
+        <div class="ctas">
+          <a class="btn btn-dark" href="#get" data-apk><span data-apk-label>Download the Android app</span>
+            <svg class="arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M6 13l6 6 6-6"/></svg></a>
+          <a class="btn btn-ghost" href="#demo">Watch the demo
+            <svg class="arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M7 17L17 7M9 7h8v8"/></svg></a>
+        </div>
+        <p class="fine">Android · Solana devnet demo · Works with wallets that support Mobile Wallet Adapter</p>
+      </div>
+    </div>
+  </section>
+
+  <section class="strip">
+    <div class="wrap">
+      <ul>
+        <li><span class="dot"></span>Devnet demo</li>
+        <li>Android app</li>
+        <li>Naira prices from CoinGecko</li>
+        <li>Open source</li>
+      </ul>
+    </div>
+  </section>
+
+  <section class="dark" id="how">
+    <div class="wrap">
+      <p class="mono reveal">The party, minus the bundle of cash</p>
+      <h2 class="reveal">One party.<br>Three easy moves.</h2>
+      <p class="lede reveal">No exchanging cash at the gate, no counting notes off the floor at midnight.</p>
+
+      <div class="steps">
+        <article class="step reveal">
+          <div class="art" aria-hidden="true"><div class="phone"><div class="qr"></div></div></div>
+          <div>
+            <span class="num">01</span>
+            <h3>The celebrant shows the code.</h3>
+            <p>The celebrant taps Start the party and puts a QR code on their phone. Every note sprayed lands straight in their wallet.</p>
+          </div>
+        </article>
+        <article class="step reveal">
+          <div class="art" aria-hidden="true">
+            <div class="pouch">
+              <div class="lbl"><span>LEFT IN POUCH</span></div>
+              <div class="big">₦6,500</div>
+              <div class="bar"><i></i></div>
+              <div class="lbl"><span>of ₦10,000</span><span>13 notes</span></div>
+            </div>
+          </div>
+          <div>
+            <span class="num">02</span>
+            <h3>Guests fill a pouch.</h3>
+            <p>Scan the code, pick a pouch like ₦10,000 and a note size like ₦500, then approve once in your wallet. That's the only pop-up all night.</p>
+          </div>
+        </article>
+        <article class="step reveal">
+          <div class="art" aria-hidden="true"><div class="flick"><div class="phone"></div><span class="mini"></span><span class="mini b"></span></div></div>
+          <div>
+            <span class="num">03</span>
+            <h3>Hold, flick, spray.</h3>
+            <p>Hold the spray button and flick your phone. Each flick sends one note, and it flutters down the celebrant's screen as the total climbs.</p>
+          </div>
+        </article>
+      </div>
+    </div>
+  </section>
+
+  <section class="rate" id="rate">
+    <div class="wrap">
+      <p class="mono reveal">Priced the way people spray</p>
+      <h2 class="reveal">Think in naira.<br>Pay in <span class="mark">USDC</span>.</h2>
+      <p class="lede reveal">Every note is worked out at the live naira rate the moment you flick. A rate older than five minutes is refused, so no one sprays at yesterday's price.</p>
+
+      <div class="rate-card reveal">
+        <div>
+          <div class="rate-num" id="rateNum">₦—<small> per USDC</small></div>
+          <div class="rate-meta"><span class="live off" id="rateLive">Loading</span><span id="rateWhen"></span></div>
+          <p class="credit">Price data by <a href="https://www.coingecko.com/" target="_blank" rel="noopener">CoinGecko</a>. The API key stays on our server and never ships in the app.</p>
+        </div>
+        <ul class="examples" aria-label="What each note costs right now">
+          <li><span>₦200 note</span><b data-ngn="200">—</b></li>
+          <li><span>₦500 note</span><b data-ngn="500">—</b></li>
+          <li><span>₦1,000 note</span><b data-ngn="1000">—</b></li>
+          <li><span>₦10,000 pouch</span><b data-ngn="10000">—</b></li>
+        </ul>
+      </div>
+    </div>
+  </section>
+
+  <section class="controls" id="safety">
+    <div class="wrap">
+      <p class="mono reveal">Your money. Your limit.</p>
+      <h2 class="reveal">Party hard.<br>Spend only what you planned.</h2>
+
+      <div class="rules">
+        <div class="rule reveal">
+          <svg viewBox="0 0 40 40" aria-hidden="true"><path d="M8 12h24M8 28h24"/><circle cx="15" cy="12" r="4"/><circle cx="26" cy="28" r="4"/></svg>
+          <div><h3>The pouch has a ceiling.</h3><p>Your wallet lets a key on your phone spend up to the pouch amount, and not one kobo more. Solana's token program enforces that cap, not just the app.</p></div>
+        </div>
+        <div class="rule reveal">
+          <svg viewBox="0 0 40 40" aria-hidden="true"><rect x="9" y="17" width="22" height="16" rx="3"/><path d="M14 17v-4a6 6 0 0 1 12 0v4"/></svg>
+          <div><h3>Your USDC stays put until you spray.</h3><p>Nothing moves when you fill the pouch. Each note leaves your wallet only when you flick, and the app sends notes only to the celebrant you scanned.</p></div>
+        </div>
+        <div class="rule reveal">
+          <svg viewBox="0 0 40 40" aria-hidden="true"><path d="M20 6l12 5v9c0 7-5 12-12 14-7-2-12-7-12-14v-9z"/><path d="M15 20l4 4 7-8"/></svg>
+          <div><h3>Guard rails on every flick.</h3><p>No note goes out unless you're holding the spray button, past your pouch, faster than about three a second, or at a stale rate.</p></div>
+        </div>
+        <div class="rule reveal">
+          <svg viewBox="0 0 40 40" aria-hidden="true"><path d="M10 14h20l-2 20H12z"/><path d="M7 14h26M16 14v-4h8v4"/></svg>
+          <div><h3>End the night clean.</h3><p>End spraying and the leftover fee money goes back to your wallet and the phone key is deleted. You can clear the unused allowance with one more tap.</p></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="video" id="demo">
+    <div class="wrap">
+      <p class="mono reveal">See it at a party</p>
+      <h2 class="reveal">Two phones.<br>One shower of notes.</h2>
+      <div class="frame reveal" id="frame">
+        <div>
+          <div class="play" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M6 4l14 8-14 8z"/></svg></div>
+          <p>The demo video is coming soon.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="faq" id="faq">
+    <div class="wrap">
+      <p class="mono reveal">Questions</p>
+      <h2 class="reveal">Good to know.</h2>
+      <details>
+        <summary>Is this real money?</summary>
+        <p>Not yet. This is a demo on Solana's devnet, a test network where USDC has no value. You can try every step without spending anything real.</p>
+      </details>
+      <details>
+        <summary>Which phones and wallets work?</summary>
+        <p>Android phones with a Solana wallet that supports Mobile Wallet Adapter. The celebrant needs a wallet too, so the notes have somewhere to land.</p>
+      </details>
+      <details>
+        <summary>Could the app take more than my pouch?</summary>
+        <p>No. The key on your phone can only move up to the amount you approved. That limit is enforced by Solana's token program, so even a broken app couldn't go past it.</p>
+      </details>
+      <details>
+        <summary>What if my phone dies mid-party?</summary>
+        <p>Your pouch is saved in the phone's secure storage, so you can pick up where you left off. The most that could ever be spent is what's left in the pouch, plus 0.002 SOL set aside for fees.</p>
+      </details>
+      <details>
+        <summary>Where does the naira price come from?</summary>
+        <p>From CoinGecko, through a small Owambe server that keeps the API key private. Each note records the rate it was sent at, so the celebrant's total adds up exactly.</p>
+      </details>
+      <details>
+        <summary>Can I look at the code?</summary>
+        <p>Yes. Owambe is open source on <a href="https://github.com/Ritapossible/Owambe" target="_blank" rel="noopener">GitHub</a>, including the app, the pouch logic and this server.</p>
+      </details>
+    </div>
+  </section>
+
+  <section class="band" id="get">
+    <svg class="ghost" viewBox="0 0 200 200" aria-hidden="true">
+      <g transform="rotate(-26 100 170)"><rect x="70" y="60" width="60" height="104" rx="10"/></g>
+      <g transform="rotate(26 100 170)"><rect x="70" y="60" width="60" height="104" rx="10"/></g>
+      <rect x="70" y="54" width="60" height="104" rx="10"/>
+      <path d="M88 126V86l24 40V86M80 100h40M80 112h40" stroke-linecap="round" stroke-linejoin="round"/>
+    </svg>
+    <div class="wrap">
+      <p class="mono">Built for the owambe. Open source.</p>
+      <h2>Make it rain, the safe way.</h2>
+      <a class="btn btn-dark" href="https://github.com/Ritapossible/Owambe/releases" data-apk><span data-apk-label>Download the Android app</span>
+        <svg class="arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M6 13l6 6 6-6"/></svg></a>
+      <p class="fine" id="apkNote">Android APK · Solana devnet</p>
+    </div>
+  </section>
+</main>
+
+<footer>
+  <div class="wrap">
+    <a class="brand" href="/"><img src="/logo.svg" alt="" width="40" height="40">Owambe</a>
+    <nav>
+      <a href="https://github.com/Ritapossible/Owambe" target="_blank" rel="noopener">Source code ↗</a>
+      <a href="#get" data-apk>Android app ↓</a>
+      <a href="/api/rate" target="_blank" rel="noopener">Rate API ↗</a>
+      <a href="https://www.coingecko.com/" target="_blank" rel="noopener">Price data by CoinGecko ↗</a>
+    </nav>
+    <small>Built by Ritapossible for the Long Tail hackathon, 2026.</small>
+    <small>Devnet demo. Devnet USDC has no value. Not affiliated with Solana Mobile or CoinGecko.</small>
+  </div>
+</footer>
+
+<div id="rain" aria-hidden="true"></div>
+
+<script>
+(() => {
+  'use strict';
+  const REPO = 'Ritapossible/Owambe';
+  // Paste a YouTube video id here once the demo is uploaded.
+  const VIDEO_ID = '';
+
+  const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const COLORS = { 200: '#1F6F8B', 500: '#2E7D4F', 1000: '#6B2D8C' };
+  const naira = (n) => '₦' + Math.round(n).toLocaleString('en-NG');
+
+  // --- Notes that fall over the page -------------------------------------------------------
+  const rain = document.getElementById('rain');
+  let falling = 0;
+  function shower(value, count) {
+    if (reduce) return;
+    const w = innerWidth;
+    for (let i = 0; i < count && falling < 40; i++) {
+      const d = document.createElement('div');
+      d.className = 'drop';
+      d.textContent = naira(value);
+      d.style.setProperty('--c', COLORS[value]);
+      d.style.left = Math.round(Math.random() * (w - 86)) + 'px';
+      d.style.setProperty('--d', (2.6 + Math.random() * 1.2).toFixed(2) + 's');
+      d.style.setProperty('--r0', Math.round(Math.random() * 50 - 25) + 'deg');
+      d.style.setProperty('--spin', Math.round(Math.random() * 180 - 90) + 'deg');
+      d.style.setProperty('--sw', Math.round((Math.random() < .5 ? -1 : 1) * (14 + Math.random() * 20)) + 'px');
+      d.style.animationDelay = (i * 0.09).toFixed(2) + 's';
+      falling++;
+      d.addEventListener('animationend', () => { d.remove(); falling--; });
+      rain.appendChild(d);
+    }
+  }
+
+  // --- Hero: a note you can drag and flick -------------------------------------------------
+  const note = document.getElementById('note');
+  const noteVal = document.getElementById('noteVal');
+  const countEl = document.getElementById('count');
+  let value = 500, total = 0;
+  const setValue = (v) => {
+    value = v;
+    note.style.setProperty('--c', COLORS[v]);
+    noteVal.textContent = naira(v);
+    document.querySelectorAll('.chip').forEach((c) => c.setAttribute('aria-pressed', String(Number(c.dataset.v) === v)));
+  };
+  document.querySelectorAll('.chip').forEach((c) => c.addEventListener('click', () => setValue(Number(c.dataset.v))));
+
+  let drag = null, busy = false;
+  const BASE = 'rotate(-6deg)';
+  function place(dx, dy) {
+    note.style.transform = `translate(${dx}px, ${dy}px) rotate(${-6 + dx / 12}deg)`;
+  }
+  function spray(vx, vy) {
+    if (busy) return;
+    busy = true;
+    total += value;
+    countEl.textContent = naira(total);
+    if (navigator.vibrate) navigator.vibrate(18);
+    const len = Math.hypot(vx, vy) || 1;
+    const fx = (vx / len) * 900, fy = (vy / len) * 900 - 200;
+    note.classList.add('leave');
+    note.style.transform = `translate(${fx}px, ${fy}px) rotate(${vx > 0 ? 40 : -40}deg)`;
+    shower(value, 10);
+    setTimeout(() => {
+      note.classList.remove('leave');
+      note.style.transform = BASE;
+      note.classList.remove('enter'); void note.offsetWidth; note.classList.add('enter');
+      busy = false;
+    }, reduce ? 50 : 560);
+  }
+  note.addEventListener('pointerdown', (e) => {
+    if (busy) return;
+    note.setPointerCapture(e.pointerId);
+    drag = { x: e.clientX, y: e.clientY, t: performance.now(), lx: e.clientX, ly: e.clientY, lt: performance.now(), vx: 0, vy: 0 };
+    note.classList.remove('enter');
+  });
+  note.addEventListener('pointermove', (e) => {
+    if (!drag) return;
+    const now = performance.now(), dt = Math.max(1, now - drag.lt);
+    drag.vx = (e.clientX - drag.lx) / dt; drag.vy = (e.clientY - drag.ly) / dt;
+    drag.lx = e.clientX; drag.ly = e.clientY; drag.lt = now;
+    place(e.clientX - drag.x, e.clientY - drag.y);
+  });
+  const release = (e) => {
+    if (!drag) return;
+    const dx = e.clientX - drag.x, dy = e.clientY - drag.y, dist = Math.hypot(dx, dy);
+    const speed = Math.hypot(drag.vx, drag.vy);
+    const tap = dist < 6 && performance.now() - drag.t < 300;
+    const d = drag; drag = null;
+    if (tap) return spray(0, -1);
+    if (speed > 0.5 || dist > 110) return spray(d.vx || dx, d.vy || dy);
+    note.style.transition = 'transform .35s cubic-bezier(.2,.9,.3,1.3)';
+    note.style.transform = BASE;
+    setTimeout(() => (note.style.transition = ''), 360);
+  };
+  note.addEventListener('pointerup', release);
+  note.addEventListener('pointercancel', release);
+  note.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); spray(0, -1); } });
+
+  // --- Live rate from this server's own /api/rate ----------------------------------------
+  const rateNum = document.getElementById('rateNum');
+  const rateLive = document.getElementById('rateLive');
+  const rateWhen = document.getElementById('rateWhen');
+  function ago(ms) {
+    const s = Math.max(0, Math.round(ms / 1000));
+    if (s < 60) return s + ' s ago';
+    return Math.round(s / 60) + ' min ago';
+  }
+  async function loadRate() {
+    try {
+      const r = await fetch('/api/rate', { headers: { accept: 'application/json' } });
+      const body = await r.json();
+      if (!r.ok || typeof body.ngnPerUsdc !== 'number') throw new Error('no rate');
+      const rate = body.ngnPerUsdc;
+      rateNum.innerHTML = naira(rate) + '<small> per USDC</small>';
+      rateLive.textContent = body.stale ? 'Last known rate' : 'Live';
+      rateLive.classList.toggle('off', !!body.stale);
+      rateWhen.textContent = body.updatedAt ? 'CoinGecko updated it ' + ago(Date.now() - body.updatedAt) : '';
+      document.querySelectorAll('[data-ngn]').forEach((el) => {
+        el.textContent = (Number(el.dataset.ngn) / rate).toFixed(2) + ' USDC';
+      });
+    } catch {
+      rateLive.textContent = 'Live rate unavailable right now';
+      rateLive.classList.add('off');
+    }
+  }
+  loadRate();
+  setInterval(loadRate, 60_000);
+
+  // --- Download button: the newest GitHub release's APK, when there is one ---------------
+  const apkNote = document.getElementById('apkNote');
+  fetch(`https://api.github.com/repos/${REPO}/releases/latest`, { headers: { accept: 'application/vnd.github+json' } })
+    .then((r) => (r.ok ? r.json() : null))
+    .then((rel) => {
+      const apk = rel && (rel.assets || []).find((a) => /\.apk$/i.test(a.name));
+      if (apk) {
+        const mb = Math.round(apk.size / 1e6);
+        document.querySelectorAll('[data-apk]').forEach((a) => { a.href = apk.browser_download_url; });
+        apkNote.textContent = `Android APK · ${mb} MB · ${rel.tag_name} · Solana devnet`;
+      } else {
+        document.querySelectorAll('[data-apk-label]').forEach((s) => (s.textContent = 'Android app coming soon'));
+        // Until the first release, the hero and nav buttons scroll down to this note.
+        document.querySelector('.band [data-apk]').href = `https://github.com/${REPO}`;
+        apkNote.textContent = 'The first APK release is on its way. Follow along on GitHub.';
+      }
+    })
+    .catch(() => {});
+
+  // --- Demo video -------------------------------------------------------------------------
+  if (VIDEO_ID) {
+    const f = document.createElement('iframe');
+    f.src = `https://www.youtube-nocookie.com/embed/${encodeURIComponent(VIDEO_ID)}`;
+    f.title = 'Owambe demo';
+    f.allow = 'accelerometer; encrypted-media; gyroscope; picture-in-picture';
+    f.allowFullscreen = true;
+    const frame = document.getElementById('frame');
+    frame.innerHTML = '';
+    frame.appendChild(f);
+  }
+
+  // --- Gentle reveal on scroll ------------------------------------------------------------
+  const io = 'IntersectionObserver' in window && !reduce
+    ? new IntersectionObserver((entries) => entries.forEach((en) => { if (en.isIntersecting) { en.target.classList.add('in'); io.unobserve(en.target); } }), { threshold: 0.12 })
+    : null;
+  document.querySelectorAll('.reveal').forEach((el) => (io ? io.observe(el) : el.classList.add('in')));
+})();
+</script>
+</body>
+</html>

@@ -1,6 +1,7 @@
-# Rate proxy
+# Rate proxy and website
 
-One Vercel function, `GET /api/rate`, that returns the USDC price in naira from CoinGecko:
+The Owambe home page (`public/`, plain HTML with no build step) and one Vercel function,
+`GET /api/rate`, that returns the USDC price in naira from CoinGecko:
 
 ```json
 { "ngnPerUsdc": 1452.31, "updatedAt": 1765411200000, "fetchedAt": 1765411212000, "stale": false,
@@ -15,3 +16,10 @@ One Vercel function, `GET /api/rate`, that returns the USDC price in naira from 
 1. In Vercel, import this repo and set **Root Directory** to `proxy`.
 2. Add `COINGECKO_API_KEY` (and `COINGECKO_PLAN=pro` if you have the Analyst plan) under Environment Variables.
 3. Deploy, then open `https://<your-project>.vercel.app/api/rate`.
+
+## Website
+
+`public/index.html` is the landing page, with the logo (`logo.svg`, also the favicon), home-screen
+icons and a link-preview image. It reads the live rate from `/api/rate`, and its download buttons point
+at the newest GitHub release's APK once one exists. To show the demo video, put its YouTube id in
+`VIDEO_ID` near the top of the page's script.
