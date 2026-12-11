@@ -19,19 +19,20 @@ with test USDC. See [docs/PLAN.md](docs/PLAN.md).
    their wallet can receive USDC). Owambe shows a party QR code.
 2. **Guest** scans the code (or pastes it), picks a pouch (say ₦10,000) and a note size (say ₦1,000), and
    approves **one** transaction. It does three things:
-   - lets a key created on the guest's phone send **up to the pouch amount, and no more**, to the celebrant
-     (an SPL Token `approveChecked` allowance; the token program enforces the cap),
+   - lets a key created on the guest's phone spend **up to the pouch amount, and no more**, from the guest's
+     USDC account (an SPL Token `approveChecked` allowance; the token program enforces the cap),
    - gives that phone key 0.002 SOL for note fees,
    - creates the celebrant's USDC account if it doesn't exist yet.
 3. The guest **holds the spray button and flicks** the phone (or switches on tap mode). Each flick sends one
-   note signed by the phone key: no wallet pop-up, about a second per note. The phone refuses to send a note
+   note to the celebrant, signed by the phone key, with no wallet pop-up. The phone refuses to send a note
    past the pouch, while the button isn't held, faster than one every 350 ms, or with a naira rate older than
    five minutes.
 4. **End spraying** sends every lamport of fee SOL back to the guest and deletes the phone key. Clearing the
    leftover allowance is one optional extra approval.
 
-The guest's USDC never leaves their wallet except as notes to the celebrant. The phone key can't send
-anywhere else useful: its allowance only covers the guest's USDC account, and it's deleted at the end.
+The guest's USDC stays in their wallet until a note is sent. The most the phone key could ever move is the
+pouch amount: the token program enforces that cap, while the app is what sends notes only to the celebrant.
+The key lives only in the phone's secure storage and is deleted at the end.
 
 ## How CoinGecko API is used
 
