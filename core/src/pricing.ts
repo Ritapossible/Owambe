@@ -34,9 +34,10 @@ export function formatUsdc(baseUnits: bigint, decimals = USDC_DECIMALS, maxFract
   return frac ? `${whole}.${frac}` : `${whole}`;
 }
 
-const nairaFormatter = new Intl.NumberFormat('en-NG', { maximumFractionDigits: 0 });
+/** "₦12,500". Grouped by hand so it reads the same on every phone, whatever locale data Hermes has. */
 export function formatNaira(naira: number): string {
-  return `₦${nairaFormatter.format(naira)}`;
+  const whole = Math.round(Math.abs(naira)).toString().replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+  return `${naira < 0 ? '-' : ''}₦${whole}`;
 }
 
 /** How many whole notes of `noteNaira` fit in a remaining allowance at the current rate. */

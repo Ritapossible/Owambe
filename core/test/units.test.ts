@@ -36,6 +36,9 @@ describe('pricing', () => {
     expect(formatUsdc(689_655n)).toBe('0.68');
     expect(formatUsdc(2_000_000n)).toBe('2');
     expect(formatNaira(20000)).toBe('₦20,000');
+    expect(formatNaira(1450.6)).toBe('₦1,451');
+    expect(formatNaira(1234567)).toBe('₦1,234,567');
+    expect(formatNaira(999)).toBe('₦999');
     expect(notesLeft(nairaToUsdcBaseUnits(20_000, 1450), 1_000, 1450)).toBe(20);
   });
 });

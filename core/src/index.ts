@@ -6,3 +6,5 @@ export * from './guards';
 export * from './flick';
 export * from './tx';
 export * from './pouch';
+export * from './feed';
+export * from './sign';

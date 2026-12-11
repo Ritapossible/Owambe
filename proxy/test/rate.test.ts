@@ -45,6 +45,7 @@ describe('rate proxy', () => {
     t += 60_000;
     const body = await (await handle(get())).json();
     expect(body).toMatchObject({ ngnPerUsdc: 1450, stale: true });
+    expect(body.ageMs).toBeGreaterThan(0);
     t += 20 * 60_000;
     expect((await handle(get())).status).toBe(502);
   });

@@ -31,10 +31,13 @@ Read `docs/PLAN.md` (schedule and scope), `docs/ARCHITECTURE.md` (how it fits) a
 
 | Path | What |
 | --- | --- |
-| `core/` | Pure TypeScript: pricing, memo, pouch and flick transaction builders, flick detector. Shared by app, scripts and tests. |
-| `proxy/` | Vercel function `GET /api/rate` → `{ ngnPerUsdc, updatedAt, fetchedAt, source }`, 30 s cache. |
+| `core/` | Pure TypeScript: pricing, memo, pouch and note transaction builders, on-phone signing, celebrant feed reader, flick detector. Shared by app, scripts and tests. |
+| `proxy/` | Vercel function `GET /api/rate` → `{ ngnPerUsdc, updatedAt, fetchedAt, ageMs, stale, source, attribution }`, 30 s cache. |
 | `scripts/` | `devnet-allowance.ts`: proves approve → notes → cap → sweep → revoke on devnet. |
-| `app/` | Expo React Native app from `npx solana-mobile@latest create` (guest and celebrant modes). |
+| `app/` | Expo app from the Solana Mobile `expo-kit-minimal` template. Its own npm project (not a workspace); imports `@owambe/core` via `file:../core`, and `metro.config.js` resolves core's packages from `app/node_modules`. |
+| `app/features/host/` | Celebrant: start party (one approval), QR code, live total read from chain, top sprayers. |
+| `app/features/guest/` | Guest: scan or paste code, fill pouch (one approval), spray by flick or tap with the pouch key, end (sweep SOL back, delete key, optional revoke). `sprayer.ts` enforces the guards with in-flight notes counted. |
+| `app/features/rate/` | CoinGecko rate via the proxy, with attribution shown wherever a naira price appears. |
 | `docs/` | Plan, architecture, decisions. |
 
 ## Commands
@@ -44,11 +47,19 @@ npm install            # from the repo root (npm workspaces)
 npm test               # vitest: core + proxy (core tests run the real SPL Token program in LiteSVM)
 npm run typecheck      # tsc --noEmit across workspaces
 npm run devnet:allowance   # needs a funded devnet keypair, see scripts/README.md
+
+cd app
+npm install            # separate from the root install
+npx tsc --noEmit && npm run lint:check && npm run format:check && npm test
+npx expo export --platform android   # bundles the JS; catches Metro resolution problems without an Android SDK
+npm run android        # dev build on a device or emulator (needs the Android SDK)
 ```
+
+App tests mock Expo native modules in `app/test/native-mocks.ts`; they don't load outside a device.
 
 ## Conventions
 
 - TypeScript strict. Amounts on chain are `bigint` base units; naira values are integers.
 - Keep business logic in `core/` with tests; the app stays thin.
 - Run `npm test` and `npm run typecheck` before every push.
-- Commit messages: imperative, short subject.
+- Commit messages: imperative, short subject. Commits are authored as Rita (her GitHub noreply address, `git config user.name Rita`, `user.email 124313160+Ritapossible@users.noreply.github.com`), with no co-author lines.
