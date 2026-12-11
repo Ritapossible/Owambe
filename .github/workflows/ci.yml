@@ -1,0 +1,81 @@
+name: CI
+
+# Tests on every push, and an installable Android APK built on GitHub's machines, so no local
+# Android SDK is needed. The APK is attached to the run as an artifact named owambe-apk.
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            app/package-lock.json
+      - name: Core and proxy
+        run: |
+          npm ci
+          npm test
+          npm run typecheck
+      - name: App
+        working-directory: app
+        run: |
+          npm ci
+          npx tsc --noEmit
+          npm run lint:check
+          npm run format:check
+          npm test
+
+  android:
+    needs: test
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      # Public values only; they are compiled into the APK. Set them under
+      # Settings → Secrets and variables → Actions → Variables. The CoinGecko key is never here.
+      EXPO_PUBLIC_RATE_URL: ${{ vars.EXPO_PUBLIC_RATE_URL }}
+      EXPO_PUBLIC_RPC_URL: ${{ vars.EXPO_PUBLIC_RPC_URL }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            app/package-lock.json
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Install
+        run: |
+          npm ci
+          cd app && npm ci
+      - name: Generate the Android project
+        working-directory: app
+        run: npx expo prebuild --platform android --no-install
+      - name: Build the release APK
+        working-directory: app/android
+        # Expo's template signs release builds with the debug key: fine for judges to install,
+        # not for the dApp Store, which needs a key of your own.
+        run: ./gradlew assembleRelease --no-daemon
+      - uses: actions/upload-artifact@v4
+        with:
+          name: owambe-apk
+          path: app/android/app/build/outputs/apk/release/app-release.apk
+          if-no-files-found: error

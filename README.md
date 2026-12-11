@@ -82,6 +82,10 @@ npm test
 npm run android             # development build on a connected device or emulator
 ```
 
+No Android SDK? Every push to `main` builds an installable APK on GitHub Actions
+([.github/workflows/ci.yml](.github/workflows/ci.yml)): open the run and download the `owambe-apk` artifact.
+Set `EXPO_PUBLIC_RATE_URL` under the repository's Actions **variables** first so the APK knows the proxy.
+
 Test money: devnet USDC from [Circle's faucet](https://faucet.circle.com) (mint
 `4zMMC9srt5Ri5X14GAgXhaHii3GnPAEERYPJgZJDncDU`) and a little devnet SOL for fees.
 
