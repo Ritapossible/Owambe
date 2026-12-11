@@ -163,21 +163,23 @@ describe('GuestScreen', () => {
 
   it('says when filling the pouch replaces an approval the wallet already gives', async () => {
     const w = (wallet.current = chainMock())
-    w.client.rpc.getAccountInfo = vi.fn(() => ({
-      send: async () => {
-        const data = getTokenEncoder().encode({
-          mint: DEVNET_USDC_MINT,
-          owner: TEST_ADDRESS,
-          amount: 100_000_000n,
-          delegate: CELEBRANT as never,
-          state: AccountState.Initialized,
-          isNative: null,
-          delegatedAmount: 5_000_000n,
-          closeAuthority: null,
-        })
-        return { value: { data: [getBase64Decoder().decode(data), 'base64'] } }
-      },
-    })) as never
+    Object.assign(w.client.rpc, {
+      getAccountInfo: vi.fn(() => ({
+        send: async () => {
+          const data = getTokenEncoder().encode({
+            mint: DEVNET_USDC_MINT,
+            owner: TEST_ADDRESS,
+            amount: 100_000_000n,
+            delegate: CELEBRANT as never,
+            state: AccountState.Initialized,
+            isNative: null,
+            delegatedAmount: 5_000_000n,
+            closeAuthority: null,
+          })
+          return { value: { data: [getBase64Decoder().decode(data), 'base64'] } }
+        },
+      })),
+    })
     const screen = await renderWithProviders(<GuestScreen />)
     await fireEvent.changeText(await screen.findByLabelText('Party code'), PARTY)
     await fireEvent.press(screen.getByRole('button', { name: 'Join with this code' }))
