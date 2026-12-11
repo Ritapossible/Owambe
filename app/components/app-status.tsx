@@ -1,5 +1,4 @@
-import { Text } from 'react-native'
-import { appStyles } from '@/constants/app-styles'
+import { Notice } from '@/components/owambe-ui'
 
 export type AppStatusProps = {
   description: string
@@ -9,8 +8,8 @@ export type AppStatusProps = {
 
 export function AppStatus({ description, status, title }: AppStatusProps) {
   return (
-    <Text style={status === 'danger' ? appStyles.textDanger : appStyles.textSuccess}>
+    <Notice tone={status}>
       {title}: {description}
-    </Text>
+    </Notice>
   )
 }

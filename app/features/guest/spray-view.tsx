@@ -12,6 +12,7 @@ import { deleteGuestSession, GuestSession, saveGuestSession } from '@/features/p
 import { AppConfig } from '@/constants/app-config'
 import { colors, fonts, radius, space, theme } from '@/constants/app-styles'
 import { ellipsify } from '@/utils/ellipsify'
+import { NETWORK_MESSAGE } from '@/utils/format-error'
 import { phoneSignerFromSecret } from './phone-key'
 import { sweepPouchKey } from './pouch-actions'
 import { Sprayer, SprayerRpc } from './sprayer'
@@ -113,7 +114,11 @@ export function SprayView({
         setMessage(null)
         void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Heavy)
       } else if (result.reason === 'send-failed') {
-        setMessage('That note didn’t go through. Check your connection and flick again.')
+        setMessage(
+          result.error === NETWORK_MESSAGE
+            ? NETWORK_MESSAGE
+            : 'That note didn’t go through. Check your connection and flick again.',
+        )
         void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning)
       } else if (result.reason !== 'cooldown') {
         setMessage(FLICK_BLOCK_MESSAGES[result.reason])

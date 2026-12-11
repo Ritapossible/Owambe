@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { coingeckoRequest, createRateHandler, parseCoingecko } from '../src/rate.js';
+import { coingeckoRequest, createRateHandler, parseCoingecko, staleReason } from '../src/rate.js';
 
 const ok = (ngn: number) => new Response(JSON.stringify({ 'usd-coin': { ngn, last_updated_at: 1_765_411_200 } }), { status: 200 });
 const get = () => new Request('https://x.test/api/rate');
@@ -44,7 +44,7 @@ describe('rate proxy', () => {
     fail = true;
     t += 60_000;
     const body = await (await handle(get())).json();
-    expect(body).toMatchObject({ ngnPerUsdc: 1450, stale: true });
+    expect(body).toMatchObject({ ngnPerUsdc: 1450, stale: true, reason: 'CoinGecko answered 429' });
     expect(body.ageMs).toBeGreaterThan(0);
     t += 20 * 60_000;
     expect((await handle(get())).status).toBe(502);
@@ -90,5 +90,12 @@ describe('rate proxy', () => {
     t += 45_000;
     expect((await handle(from('1.2.3.4'))).status).toBe(200); // a new minute
     expect(f.mock.calls.length).toBeLessThanOrEqual(3); // CoinGecko itself is still behind the 30 s cache
+  });
+
+  it('explains a stale rate without leaking the key or an address', () => {
+    expect(staleReason('CoinGecko answered 401')).toBe('CoinGecko answered 401');
+    expect(staleReason('COINGECKO_API_KEY is not set')).toBe('Rate service is not configured');
+    expect(staleReason('CoinGecko returned an unlikely USDC/NGN price: 9')).toBe('CoinGecko sent a price that looks wrong');
+    expect(staleReason('fetch failed https://api.coingecko.com/?x-cg-demo-api-key=secret')).toBe('CoinGecko did not answer');
   });
 });

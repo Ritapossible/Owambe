@@ -18,8 +18,9 @@ import {
   setTransactionMessageLifetimeUsingBlockhash,
 } from '@solana/kit'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { Client, createDefaultClient, SolanaCluster } from '@wallet-ui/react-native-kit'
+import { Client, SolanaCluster } from '@wallet-ui/react-native-kit'
 import { createContext, PropsWithChildren, useContext, useMemo } from 'react'
+import { createOwambeClient } from '@/components/solana-client'
 
 export interface SeekerWalletAccount {
   address: Address
@@ -30,6 +31,8 @@ export interface SeekerWalletContextValue {
   account?: SeekerWalletAccount
   chain: string
   client: Client
+  /** The RPC address that answered last (missing in tests that mock the wallet). */
+  rpcUrl?: () => string
   connect: () => Promise<SeekerWalletAccount>
   disconnect: () => Promise<void>
   identity: DappIdentity
@@ -45,10 +48,11 @@ export function useSeekerWallet() {
 }
 
 export function SeekerWalletProvider({
+  backupUrls,
   children,
   cluster,
   identity,
-}: PropsWithChildren<{ cluster: SolanaCluster; identity: DappIdentity }>) {
+}: PropsWithChildren<{ backupUrls?: readonly string[]; cluster: SolanaCluster; identity: DappIdentity }>) {
   const chain = cluster.id
   const queryClient = useQueryClient()
   const queryKey = useMemo(() => ['seeker-authorization', chain], [chain])
@@ -60,7 +64,7 @@ export function SeekerWalletProvider({
       return restored?.chain === chain ? restored : null
     },
   })
-  const client = useMemo(() => createDefaultClient(cluster), [cluster])
+  const client = useMemo(() => createOwambeClient(cluster, backupUrls), [backupUrls, cluster])
 
   const value = useMemo<SeekerWalletContextValue>(() => {
     const account = toAccount(authorization)
@@ -84,6 +88,7 @@ export function SeekerWalletProvider({
       account,
       chain,
       client,
+      rpcUrl: client.rpcUrl,
       async connect() {
         const next = await (await seeker()).connect()
         await setAuthorization(next)

@@ -1,1 +1,4 @@
-{ "$schema": "https://openapi.vercel.sh/vercel.json", "functions": { "api/rate.ts": { "maxDuration": 10 } } }
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "functions": { "api/rate.ts": { "maxDuration": 10 }, "api/rpc.ts": { "maxDuration": 15 } }
+}

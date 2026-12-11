@@ -9,9 +9,10 @@ export function AccountFeatureSignMessage({ address }: { address: Address }) {
     <AppActionButton
       onPress={async () => {
         await signMessages(new TextEncoder().encode(`Signing a message with ${address}`))
-        return { description: `Signed a message with ${address}`, status: 'success', title: 'Sign Message' } as const
+        return { description: 'your wallet signed it', status: 'success', title: 'Sign message' } as const
       }}
-      title="Sign Message"
+      icon="pen"
+      title="Sign message"
     />
   )
 }

@@ -19,14 +19,7 @@ export default function RootLayout() {
         <Stack.Screen name="index" options={{ headerShown: false }} />
         <Stack.Screen name="host" options={{ title: 'Your party' }} />
         <Stack.Screen name="guest" options={{ title: 'Spray' }} />
-        <Stack.Screen
-          name="wallet"
-          options={{
-            contentStyle: { backgroundColor: colors.paper },
-            headerStyle: { backgroundColor: colors.purple },
-            title: 'Wallet check',
-          }}
-        />
+        <Stack.Screen name="wallet" options={{ title: 'Wallet check' }} />
       </Stack>
       <StatusBar style="light" />
     </AppProviders>

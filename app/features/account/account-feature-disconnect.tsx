@@ -11,6 +11,7 @@ export function AccountFeatureDisconnect() {
       onPress={async () => {
         await disconnect()
       }}
+      icon="logout"
       title="Disconnect"
     />
   )

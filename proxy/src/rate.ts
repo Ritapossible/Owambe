@@ -18,6 +18,8 @@ export type RateBody = {
   ageMs: number;
   /** True when CoinGecko failed and this is the last good rate. */
   stale: boolean;
+  /** Only on a stale answer: why CoinGecko's fresh price couldn't be had (for example "CoinGecko answered 429"). */
+  reason?: string;
   source: 'coingecko';
   attribution: string;
 };
@@ -59,6 +61,15 @@ export function parseCoingecko(json: unknown): { ngnPerUsdc: number; updatedAt: 
   if (!Number.isFinite(ngn) || ngn <= 0) throw new Error('CoinGecko returned no USDC/NGN price');
   if (ngn < MIN_NGN_PER_USDC || ngn > MAX_NGN_PER_USDC) throw new Error(`CoinGecko returned an unlikely USDC/NGN price: ${ngn}`);
   return { ngnPerUsdc: ngn, updatedAt: Number.isFinite(updated) && updated > 0 ? updated * 1000 : Date.now() };
+}
+
+/** Why a stale rate is being served, in words safe to send to anyone (never the key or a URL). */
+export function staleReason(message: string): string {
+  const status = /CoinGecko answered (\d{3})/.exec(message);
+  if (status) return `CoinGecko answered ${status[1]}`;
+  if (message.includes('COINGECKO_API_KEY')) return 'Rate service is not configured';
+  if (/unlikely|no USDC\/NGN price/.test(message)) return 'CoinGecko sent a price that looks wrong';
+  return 'CoinGecko did not answer';
 }
 
 export function createRateHandler(cfg: RateConfig) {
@@ -123,8 +134,10 @@ export function createRateHandler(cfg: RateConfig) {
       cached = await inflight;
       return json(body(false), 200, 30);
     } catch (err) {
-      if (cached && now() - cached.fetchedAt < maxStaleMs) return json(body(true), 200, 0);
       const message = err instanceof Error ? err.message : 'Rate unavailable';
+      // Shows in Vercel's function logs, so a "last known" rate in the app can be traced to its cause.
+      console.error(`rate refresh failed: ${message}`);
+      if (cached && now() - cached.fetchedAt < maxStaleMs) return json({ ...body(true), reason: staleReason(message) }, 200, 0);
       return json({ error: message.includes('COINGECKO_API_KEY') ? 'Rate service is not configured' : 'Rate unavailable' }, 502, 0);
     }
   };

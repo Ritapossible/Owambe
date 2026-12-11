@@ -3,6 +3,7 @@ import { ActivityIndicator, Pressable, ScrollView, StyleProp, Text, View, ViewSt
 import { Edge, SafeAreaView } from 'react-native-safe-area-context'
 import Svg, { Circle, G, Path, Rect } from 'react-native-svg'
 import { colors, fonts, radius, space, theme } from '@/constants/app-styles'
+import { formatError } from '@/utils/format-error'
 
 /* Layout ------------------------------------------------------------------------------------ */
 
@@ -255,8 +256,7 @@ export function Notice({
 
 export function ErrorText({ error }: { error: unknown }) {
   if (!error) return null
-  const message = error instanceof Error ? error.message : String(error)
-  return <Notice tone="danger">{message}</Notice>
+  return <Notice tone="danger">{formatError(error)}</Notice>
 }
 
 /** Shown while a saved party or pouch is read back from the phone. */
@@ -303,9 +303,17 @@ export function EmptyState({
 }
 
 /** A small rounded label, e.g. "Live" or "Devnet". */
-export function Badge({ label, tone = 'gold' }: { label: string; tone?: 'gold' | 'green' | 'muted' }) {
-  const fg = tone === 'green' ? colors.green : tone === 'muted' ? colors.muted : colors.gold
-  const bg = tone === 'green' ? colors.greenSoft : tone === 'muted' ? colors.surfaceHigh : colors.goldSoft
+export function Badge({ label, tone = 'gold' }: { label: string; tone?: 'gold' | 'green' | 'muted' | 'danger' }) {
+  const fg =
+    tone === 'green' ? colors.green : tone === 'muted' ? colors.muted : tone === 'danger' ? colors.danger : colors.gold
+  const bg =
+    tone === 'green'
+      ? colors.greenSoft
+      : tone === 'muted'
+        ? colors.surfaceHigh
+        : tone === 'danger'
+          ? colors.dangerSoft
+          : colors.goldSoft
   return (
     <View
       style={{
@@ -319,8 +327,51 @@ export function Badge({ label, tone = 'gold' }: { label: string; tone?: 'gold' |
         paddingVertical: 4,
       }}
     >
-      {tone === 'green' ? <View style={{ backgroundColor: fg, borderRadius: 4, height: 7, width: 7 }} /> : null}
+      {tone === 'green' || tone === 'danger' ? (
+        <View style={{ backgroundColor: fg, borderRadius: 4, height: 7, width: 7 }} />
+      ) : null}
       <Text style={[theme.eyebrow, { color: fg, fontSize: 10 }]}>{label}</Text>
+    </View>
+  )
+}
+
+/**
+ * A label on the left and its value on the right, for read-outs like a balance. `children` is the
+ * value; pass `loading` to show a small spinner in its place.
+ */
+export function InfoRow({
+  label,
+  children,
+  loading,
+  mono,
+  tone,
+  testID,
+}: {
+  label: string
+  children?: ReactNode
+  loading?: boolean
+  mono?: boolean
+  tone?: 'danger'
+  testID?: string
+}) {
+  return (
+    <View style={[theme.row, { minHeight: 28 }]}>
+      <Text style={theme.muted}>{label}</Text>
+      {loading ? (
+        <ActivityIndicator color={colors.gold} size="small" testID={testID ? `${testID}-loading` : undefined} />
+      ) : (
+        <Text
+          numberOfLines={1}
+          style={[
+            mono ? [theme.mono, { color: colors.text, fontSize: 13 }] : theme.strong,
+            { flexShrink: 1, textAlign: 'right' },
+            tone === 'danger' ? { color: colors.danger } : null,
+          ]}
+          testID={testID}
+        >
+          {children}
+        </Text>
+      )}
     </View>
   )
 }
@@ -367,7 +418,21 @@ export function Wordmark({ size = 40 }: { size?: number }) {
 }
 
 export type IconName =
-  'arrow-right' | 'alert' | 'camera' | 'check' | 'crown' | 'info' | 'party' | 'qr' | 'sparkle' | 'stop' | 'wallet'
+  | 'arrow-right'
+  | 'alert'
+  | 'camera'
+  | 'check'
+  | 'crown'
+  | 'info'
+  | 'logout'
+  | 'party'
+  | 'pen'
+  | 'qr'
+  | 'refresh'
+  | 'send'
+  | 'sparkle'
+  | 'stop'
+  | 'wallet'
 
 const ICONS: Record<IconName, string> = {
   'arrow-right': 'M5 12h14M13 6l6 6-6 6',
@@ -377,8 +442,12 @@ const ICONS: Record<IconName, string> = {
   check: 'M5 12.5l4.5 4.5L19 7.5',
   crown: 'M3 8l4.5 4L12 5l4.5 7L21 8l-2 11H5L3 8z',
   info: 'M12 11v6M12 7.5v.01M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18z',
+  logout: 'M15 4h3a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-3M10 16l-4-4 4-4M6 12h10',
+  pen: 'M4 20l4-1L19 8a2 2 0 0 0-3-3L5 16l-1 4zM14 7l3 3',
   party: 'M4 20l5-14 9 9-14 5zM14 4c0 2 1 3 3 3M19 9c1.5 0 2 .5 2 2M16 2.5v.01M21 5.5v.01',
   qr: 'M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h2v2h-2zM18 14h2M14 18h2M18 18h2v2h-2z',
+  refresh: 'M20 11a8 8 0 0 0-14.6-4.5M4 4v4h4M4 13a8 8 0 0 0 14.6 4.5M20 20v-4h-4',
+  send: 'M21 3L10 14M21 3l-7 18-4-7-7-4 18-7z',
   sparkle: 'M12 3l2 6 6 2-6 2-2 6-2-6-6-2 6-2z',
   stop: 'M6 6h12v12H6z',
   wallet: 'M4 7h15a1 1 0 0 1 1 1v11a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7zM4 7l12-3v3M16 13.5h.01',

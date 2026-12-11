@@ -226,7 +226,7 @@ export function HostScreen() {
         </Text>
         <Divider />
         <RateLine />
-        {feedError ? <Notice tone="warn">Can’t reach the network. Retrying…</Notice> : null}
+        {feedError ? <Notice tone="warn">Can’t reach Solana devnet. Retrying…</Notice> : null}
       </Card>
 
       {session && notes.length === 0 ? (

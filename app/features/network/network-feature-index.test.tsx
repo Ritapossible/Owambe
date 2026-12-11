@@ -33,14 +33,14 @@ describe('NetworkFeatureIndex', () => {
   it('renders the cluster version reported by the RPC client', async () => {
     const screen = await renderNetworkFeature()
 
-    expect(await screen.findByText(/Version: 2\.1\.0 \(1234567890\)/)).toBeTruthy()
+    expect(await screen.findByText(/^2\.1\.0 \(1234567890\)/)).toBeTruthy()
     expect(wallet.current!.client.rpc.getVersion).toHaveBeenCalled()
   })
 
   it('renders a shortened genesis hash', async () => {
     const screen = await renderNetworkFeature()
 
-    expect(await screen.findByText(/Genesis Hash: EtWTRABZ\.\.6VU2xqa1/)).toBeTruthy()
+    expect(await screen.findByText(/^EtWTRABZ\.\.6VU2xqa1/)).toBeTruthy()
   })
 
   it('reports failed cluster reads instead of rendering undefined', async () => {
@@ -48,8 +48,8 @@ describe('NetworkFeatureIndex', () => {
 
     const screen = await renderNetworkFeature()
 
-    expect(await screen.findByText(/Version: Unable to load/)).toBeTruthy()
-    expect(await screen.findByText(/Genesis Hash: Unable to load/)).toBeTruthy()
+    await waitFor(() => expect(screen.getAllByText(/Couldn’t load/)).toHaveLength(2))
+    expect(screen.getByText(/Can’t reach/)).toBeTruthy()
     expect(screen.queryByText(/undefined/)).toBeNull()
   })
 
@@ -59,8 +59,8 @@ describe('NetworkFeatureIndex', () => {
     const screen = await renderNetworkFeature()
     // Both reads have to settle before the refetch, or the one still in flight never gets a second
     // call and only one value ends up stale.
-    expect(await screen.findByText(/Version: 2\.1\.0 \(1234567890\)/)).toBeTruthy()
-    expect(await screen.findByText(/Genesis Hash: EtWTRABZ\.\.6VU2xqa1/)).toBeTruthy()
+    expect(await screen.findByText(/^2\.1\.0 \(1234567890\)/)).toBeTruthy()
+    expect(await screen.findByText(/^EtWTRABZ\.\.6VU2xqa1/)).toBeTruthy()
 
     await act(async () => {
       await screen.queryClient.refetchQueries()
@@ -69,6 +69,24 @@ describe('NetworkFeatureIndex', () => {
     // `findAllByText` resolves on its first match, so it would settle for one stale value while the
     // second is still a tick behind. Waiting for the count is what makes this deterministic.
     await waitFor(() => expect(screen.getAllByText(/refresh failed/i)).toHaveLength(2))
+  })
+
+  it('reads everything again when asked to check again', async () => {
+    const screen = await renderNetworkFeature()
+    expect(await screen.findByText(/^2\.1\.0 \(1234567890\)/)).toBeTruthy()
+    expect(screen.getByText('Reachable')).toBeTruthy()
+
+    await fireEvent.press(screen.getByRole('button', { name: /check again/i }))
+
+    await waitFor(() => expect(wallet.current!.client.rpc.getVersion).toHaveBeenCalledTimes(2))
+  })
+
+  it('shows which RPC address answered, and marks a backup', async () => {
+    wallet.current = createSeekerWalletMock({ rpcUrl: 'https://owambe-proxy.vercel.app/api/rpc' })
+
+    const screen = await renderNetworkFeature()
+
+    expect(screen.getByText(/owambe-proxy\.vercel\.app \(backup\)/)).toBeTruthy()
   })
 
   it('only offers the networks that are not currently selected', async () => {

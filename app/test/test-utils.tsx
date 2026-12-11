@@ -37,6 +37,8 @@ export interface SeekerWalletMockOptions {
    * first read succeed and fails every refetch after it.
    */
   failRpcAfter?: number
+  /** The RPC address the wallet check shows as in use. */
+  rpcUrl?: string
 }
 
 /**
@@ -50,6 +52,7 @@ export function createSeekerWalletMock({
   account,
   balance = 1_500_000_000n,
   failRpcAfter,
+  rpcUrl,
 }: SeekerWalletMockOptions = {}) {
   const sends: Record<string, number> = {}
 
@@ -67,6 +70,7 @@ export function createSeekerWalletMock({
   return {
     account: account === undefined ? { address: TEST_ADDRESS, label: 'Test Wallet' } : account,
     chain: 'solana:devnet',
+    rpcUrl: rpcUrl === undefined ? undefined : () => rpcUrl,
     client: {
       rpc: {
         getBalance: vi.fn((_address: Address) => ({ send: send('getBalance', { value: balance }) })),

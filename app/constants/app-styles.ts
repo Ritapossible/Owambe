@@ -144,23 +144,3 @@ export const theme = StyleSheet.create({
     paddingHorizontal: space.lg,
   },
 })
-
-/**
- * The "Wallet and network check" screen: a developer page from the Solana Mobile template, kept
- * light on paper so its stock controls stay readable.
- */
-export const appStyles = StyleSheet.create({
-  card: {
-    backgroundColor: colors.cream,
-    borderColor: '#E4D6B8',
-    borderRadius: radius.md,
-    borderWidth: 1,
-    gap: space.xs,
-    padding: space.md,
-  },
-  screen: { backgroundColor: colors.paper, flex: 1, gap: space.lg, padding: space.lg },
-  stack: { gap: space.sm },
-  textDanger: { color: colors.dangerInk },
-  textSuccess: { color: colors.note500 },
-  title: { color: colors.purple, fontFamily: fonts.display, fontSize: 22 },
-})

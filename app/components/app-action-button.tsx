@@ -1,19 +1,24 @@
 import { useState } from 'react'
-import { Button, View } from 'react-native'
+import { View } from 'react-native'
 import { AppStatus, AppStatusProps } from '@/components/app-status'
-import { appStyles } from '@/constants/app-styles'
+import { Button, IconName } from '@/components/owambe-ui'
+import { space } from '@/constants/app-styles'
 import { formatError } from '@/utils/format-error'
 
 /**
- * A Button that runs an async action, keeps it from floating as an unhandled
- * rejection, disables itself while in flight, and shows the outcome inline.
+ * A button that runs an async action, keeps it from floating as an unhandled rejection, shows a
+ * spinner while in flight, and reports the outcome under itself.
  */
 export function AppActionButton({
   disabled,
+  icon,
+  kind = 'quiet',
   onPress,
   title,
 }: {
   disabled?: boolean
+  icon?: IconName
+  kind?: 'primary' | 'gold' | 'quiet'
   onPress: () => Promise<AppStatusProps | void>
   title: string
 }) {
@@ -36,8 +41,15 @@ export function AppActionButton({
   }
 
   return (
-    <View style={appStyles.stack}>
-      <Button disabled={disabled || isLoading} onPress={() => void submit()} title={isLoading ? 'Working...' : title} />
+    <View style={{ gap: space.sm }}>
+      <Button
+        busy={isLoading}
+        disabled={disabled}
+        icon={icon}
+        kind={kind}
+        onPress={() => void submit()}
+        title={title}
+      />
       {status ? <AppStatus {...status} /> : null}
     </View>
   )

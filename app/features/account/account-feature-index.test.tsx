@@ -30,7 +30,7 @@ describe('AccountFeatureIndex', () => {
 
       const screen = await renderWithProviders(<AccountFeatureIndex />)
 
-      expect(await screen.findByText(/Balance: 2\.25 SOL/)).toBeTruthy()
+      expect(await screen.findByText(/^2\.25 SOL/)).toBeTruthy()
       expect(wallet.current.client.rpc.getBalance).toHaveBeenCalledWith(TEST_ADDRESS)
     })
 
@@ -39,15 +39,15 @@ describe('AccountFeatureIndex', () => {
 
       const screen = await renderWithProviders(<AccountFeatureIndex />)
 
-      expect(await screen.findByText(/Balance: Unable to load/)).toBeTruthy()
-      expect(screen.queryByText(/Balance: 0 SOL/)).toBeNull()
+      expect(await screen.findByText(/Couldn’t load/)).toBeTruthy()
+      expect(screen.queryByText(/^0 SOL/)).toBeNull()
     })
 
     it('flags the balance as stale when a refetch fails', async () => {
       wallet.current = createSeekerWalletMock({ balance: 2_250_000_000n, failRpcAfter: 1 })
 
       const screen = await renderWithProviders(<AccountFeatureIndex />)
-      expect(await screen.findByText(/Balance: 2\.25 SOL/)).toBeTruthy()
+      expect(await screen.findByText(/^2\.25 SOL/)).toBeTruthy()
 
       // React Query keeps the last value on a failed refetch, so the error must not be swallowed
       // just because `data` is still present.
@@ -88,10 +88,26 @@ describe('AccountFeatureIndex', () => {
       const screen = await renderWithProviders(<AccountFeatureIndex />)
       await fireEvent.press(screen.getByRole('button', { name: /sign message/i }))
 
-      expect(await screen.findByText(/Sign Message failed/)).toBeTruthy()
-      expect(screen.getByText(/User rejected the request/)).toBeTruthy()
+      expect(await screen.findByText(/Sign message failed: User rejected the request/)).toBeTruthy()
       // The status is reported next to the button, so the label stays actionable.
       expect(screen.getByRole('button', { name: /^sign message$/i })).toBeTruthy()
+    })
+
+    it('shows plain words instead of a raw Android network error', async () => {
+      wallet.current = createSeekerWalletMock()
+      wallet.current.sendTransactions.mockRejectedValueOnce(
+        new TypeError(
+          'fetch failed: java.net.UnknownHostException: Unable to resolve host "api.devnet.solana.com": No address associated with hostname',
+        ),
+      )
+
+      const screen = await renderWithProviders(<AccountFeatureIndex />)
+      await fireEvent.press(screen.getByRole('button', { name: /send transaction/i }))
+
+      expect(
+        await screen.findByText(/Can’t reach Solana devnet\. Check your connection or turn off your VPN/),
+      ).toBeTruthy()
+      expect(screen.queryByText(/UnknownHostException/)).toBeNull()
     })
 
     it('disconnects the wallet', async () => {

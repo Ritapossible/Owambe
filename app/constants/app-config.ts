@@ -9,14 +9,24 @@ import { DEVNET_USDC_MINT } from '@owambe/core'
  */
 export class AppConfig {
   static identity: DappIdentity = { name: 'Owambe', uri: 'https://github.com/Ritapossible/Owambe' }
-  static networks: SolanaCluster[] = [
-    createSolanaDevnet({ url: process.env.EXPO_PUBLIC_RPC_URL || 'https://api.devnet.solana.com' }),
-  ]
   /**
    * The rate proxy's /api/rate address. Defaults to the deployed proxy (proxy/ on Vercel), so a
    * build made without EXPO_PUBLIC_RATE_URL still gets the naira rate.
    */
   static rateUrl: string = process.env.EXPO_PUBLIC_RATE_URL || 'https://owambe-proxy.vercel.app/api/rate'
+  /** The devnet RPC tried first. EXPO_PUBLIC_RPC_URL replaces it (a keyed RPC, a local validator). */
+  static rpcUrl: string = process.env.EXPO_PUBLIC_RPC_URL || 'https://api.devnet.solana.com'
+  /**
+   * Backup devnet addresses, tried in turn when the first can't be reached (a VPN or carrier DNS
+   * that can't find api.devnet.solana.com). The proxy's /api/rpc relay sits on the same host as the
+   * rate, which a phone that gets the naira rate can already reach.
+   */
+  static rpcBackups: string[] = [
+    'https://api.devnet.solana.com',
+    ...(/\/api\/rate\/?$/.test(AppConfig.rateUrl) ? [AppConfig.rateUrl.replace(/\/api\/rate\/?$/, '/api/rpc')] : []),
+    'https://solana-devnet.drpc.org',
+  ]
+  static networks: SolanaCluster[] = [createSolanaDevnet({ url: AppConfig.rpcUrl })]
   static usdcMint: Address = DEVNET_USDC_MINT
   static explorerSuffix = '?cluster=devnet'
   /** Pouch sizes and note sizes offered to guests, in naira. */

@@ -8,6 +8,7 @@ import {
   noteInstructions,
   signLocally,
 } from '@owambe/core'
+import { formatError } from '@/utils/format-error'
 
 export type SentNote = {
   noteNo: number
@@ -149,7 +150,7 @@ export class Sprayer {
         await this.rpc.send(wire)
       } catch (e) {
         note.status = 'failed'
-        note.error = e instanceof Error ? e.message : String(e)
+        note.error = formatError(e)
         this.hooks.onChange()
         return { ok: false, reason: 'send-failed', error: note.error }
       }

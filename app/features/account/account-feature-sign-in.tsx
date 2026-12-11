@@ -1,5 +1,6 @@
 import { SeekerWalletAccount, useSeekerWallet } from '@/components/seeker-wallet-provider'
 import { AppActionButton } from '@/components/app-action-button'
+import { ellipsify } from '@/utils/ellipsify'
 
 export function AccountFeatureSignIn({ account }: { account?: SeekerWalletAccount }) {
   const { chain, identity, signIn } = useSeekerWallet()
@@ -13,12 +14,13 @@ export function AccountFeatureSignIn({ account }: { account?: SeekerWalletAccoun
           uri: identity.uri,
         })
         return {
-          description: `Signed in with ${result.address}`,
+          description: `signed in as ${ellipsify(result.address, 6)}`,
           status: 'success',
-          title: 'Sign In',
+          title: 'Sign in',
         } as const
       }}
-      title={`Sign In ${account ? `with ${account.label}` : 'and connect'}`}
+      icon="wallet"
+      title={account ? `Sign in with ${account.label}` : 'Sign in and connect'}
     />
   )
 }
