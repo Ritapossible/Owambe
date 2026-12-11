@@ -1,0 +1,16 @@
+{
+  "name": "owambe",
+  "private": true,
+  "workspaces": ["core", "proxy"],
+  "scripts": {
+    "test": "npm run test --workspaces --if-present",
+    "typecheck": "npm run typecheck --workspaces --if-present && tsc -p scripts --noEmit",
+    "devnet:allowance": "tsx scripts/devnet-allowance.ts"
+  },
+  "devDependencies": {
+    "@types/node": "^22.10.0",
+    "tsx": "^4.19.0",
+    "typescript": "^5.9.3",
+    "vitest": "^3.2.4"
+  }
+}

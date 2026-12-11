@@ -20,6 +20,8 @@ Read `docs/PLAN.md` (schedule and scope), `docs/ARCHITECTURE.md` (how it fits) a
 - **Every note carries a unique memo** (`owambe:1:<partyId>:<noteNo>:<naira>:<rate>`), otherwise two
   identical notes in one blockhash window are dropped as duplicates.
 - **Prices round down** to USDC base units (6 decimals). Never over-send.
+- **Memos go to SPL Memo v2** (`MemoSq4gqABAXKb96qnH8TysNcWxMyWCqXgDLGmfcHr`) via `memoIx()` in `core/src/tx.ts`.
+  `@solana-program/memo` 0.16 defaults to a newer program address that devnet and mainnet don't run.
 - Use `@solana/kit` (v8) and `@solana-program/*`. Do not add `@solana/web3.js` v1. Do not mix them.
 - Mobile Wallet Adapter needs an Android **development build**; it does not run in Expo Go.
 - Network: **devnet**. Devnet USDC mint: `4zMMC9srt5Ri5X14GAgXhaHii3GnPAEERYPJgZJDncDU` (6 decimals).

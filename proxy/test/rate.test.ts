@@ -1,0 +1,63 @@
+import { describe, expect, it, vi } from 'vitest';
+import { coingeckoRequest, createRateHandler, parseCoingecko } from '../src/rate';
+
+const ok = (ngn: number) => new Response(JSON.stringify({ 'usd-coin': { ngn, last_updated_at: 1_765_411_200 } }), { status: 200 });
+const get = () => new Request('https://x.test/api/rate');
+
+describe('rate proxy', () => {
+  it('sends the demo key as a header, never in the URL', () => {
+    const r = coingeckoRequest('secret', 'demo');
+    expect(r.url).not.toContain('secret');
+    expect(r.headers['x-cg-demo-api-key']).toBe('secret');
+    expect(r.url).toContain('ids=usd-coin&vs_currencies=ngn');
+    expect(coingeckoRequest('s', 'pro').url).toMatch(/^https:\/\/pro-api\.coingecko\.com/);
+  });
+
+  it('returns the rate with attribution and caches for 30 s', async () => {
+    let t = 1_000_000;
+    const f = vi.fn(async () => ok(1450.5));
+    const handle = createRateHandler({ apiKey: 'k', fetch: f as never, now: () => t });
+    const body = await (await handle(get())).json();
+    expect(body).toMatchObject({ ngnPerUsdc: 1450.5, updatedAt: 1_765_411_200_000, stale: false, source: 'coingecko' });
+    expect(body.attribution).toContain('CoinGecko');
+    t += 10_000;
+    await handle(get());
+    expect(f).toHaveBeenCalledTimes(1);
+    t += 25_000;
+    await handle(get());
+    expect(f).toHaveBeenCalledTimes(2);
+  });
+
+  it('shares one upstream call between simultaneous requests', async () => {
+    const f = vi.fn(async () => ok(1450));
+    const handle = createRateHandler({ apiKey: 'k', fetch: f as never });
+    await Promise.all([handle(get()), handle(get()), handle(get())]);
+    expect(f).toHaveBeenCalledTimes(1);
+  });
+
+  it('serves the last good rate as stale when CoinGecko fails', async () => {
+    let t = 0;
+    let fail = false;
+    const f = vi.fn(async () => (fail ? new Response('busy', { status: 429 }) : ok(1450)));
+    const handle = createRateHandler({ apiKey: 'k', fetch: f as never, now: () => t });
+    await handle(get());
+    fail = true;
+    t += 60_000;
+    const body = await (await handle(get())).json();
+    expect(body).toMatchObject({ ngnPerUsdc: 1450, stale: true });
+    t += 20 * 60_000;
+    expect((await handle(get())).status).toBe(502);
+  });
+
+  it('does not leak configuration details', async () => {
+    const handle = createRateHandler({ apiKey: undefined, fetch: vi.fn() as never });
+    const res = await handle(get());
+    expect(res.status).toBe(502);
+    expect(await res.json()).toEqual({ error: 'Rate service is not configured' });
+  });
+
+  it('rejects malformed CoinGecko answers', () => {
+    expect(() => parseCoingecko({})).toThrow();
+    expect(() => parseCoingecko({ 'usd-coin': { ngn: 0 } })).toThrow();
+  });
+});

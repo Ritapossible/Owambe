@@ -1,0 +1,25 @@
+import { address } from '@solana/kit';
+
+/** Circle's USDC on Solana devnet (6 decimals). */
+export const DEVNET_USDC_MINT = address('4zMMC9srt5Ri5X14GAgXhaHii3GnPAEERYPJgZJDncDU');
+/** Circle's USDC on Solana mainnet (6 decimals). */
+export const MAINNET_USDC_MINT = address('EPjFWdd5AufLzSYSXBSk6rwX9JchCtbbWtyLsPBcBVzS');
+export const USDC_DECIMALS = 6;
+
+/**
+ * SPL Memo v2, the memo program deployed on devnet and mainnet. Always pass this explicitly:
+ * @solana-program/memo 0.16 defaults to a newer program address (Memo4c2p…) that the clusters
+ * don't run, and a memo sent there fails with ProgramAccountNotFound.
+ */
+export const SPL_MEMO_PROGRAM_ADDRESS = address('MemoSq4gqABAXKb96qnH8TysNcWxMyWCqXgDLGmfcHr');
+
+/** Default note size in naira. */
+export const DEFAULT_NOTE_NAIRA = 1_000;
+/** SOL sent to the phone key at arming to pay flick fees (0.002 SOL). */
+export const DEFAULT_FEE_FUND_LAMPORTS = 2_000_000n;
+/** Base fee per signature on Solana. */
+export const LAMPORTS_PER_SIGNATURE = 5_000n;
+/** Refuse to arm or flick with a rate older than this. */
+export const MAX_RATE_AGE_MS = 5 * 60 * 1000;
+/** Minimum gap between two notes from one guest. */
+export const NOTE_COOLDOWN_MS = 350;
