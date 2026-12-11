@@ -98,6 +98,8 @@ describe('GuestScreen', () => {
 
       await fireEvent.changeText(screen.getByLabelText('Your name on the notes'), 'Ada')
       await screen.findByText(/is 6\.89 USDC right now/)
+      // The button turns on once the wallet's USDC account has been read.
+      await screen.findByText(/Your wallet has/)
       await act(async () => {
         await fireEvent.press(screen.getByTestId('arm-pouch'))
       })

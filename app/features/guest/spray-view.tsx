@@ -1,16 +1,16 @@
 import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from 'react'
-import { Alert, Pressable, ScrollView, Switch, Text, View } from 'react-native'
+import { Alert, Pressable, Switch, Text, View, ViewStyle } from 'react-native'
 import * as Haptics from 'expo-haptics'
 import { Address, KeyPairSigner, Signature } from '@solana/kit'
 import { FLICK_BLOCK_MESSAGES, findUsdcAccount, formatNaira, usdcBaseUnitsToNaira } from '@owambe/core'
 import { useSeekerWallet } from '@/components/seeker-wallet-provider'
-import { Button, ErrorText } from '@/components/owambe-ui'
+import { Badge, Button, Card, ErrorText, Notice, Screen, Stat } from '@/components/owambe-ui'
 import { RateLine } from '@/features/rate/rate-line'
 import { rateAgeMs } from '@/features/rate/rate'
 import { useRate } from '@/features/rate/use-rate'
 import { deleteGuestSession, GuestSession, saveGuestSession } from '@/features/party/storage'
 import { AppConfig } from '@/constants/app-config'
-import { colors, theme } from '@/constants/app-styles'
+import { colors, fonts, radius, space, theme } from '@/constants/app-styles'
 import { ellipsify } from '@/utils/ellipsify'
 import { phoneSignerFromSecret } from './phone-key'
 import { sweepPouchKey } from './pouch-actions'
@@ -114,8 +114,10 @@ export function SprayView({
         void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Heavy)
       } else if (result.reason === 'send-failed') {
         setMessage('That note didn’t go through. Check your connection and flick again.')
+        void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning)
       } else if (result.reason !== 'cooldown') {
         setMessage(FLICK_BLOCK_MESSAGES[result.reason])
+        void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning)
       }
     },
     [sprayer],
@@ -160,70 +162,138 @@ export function SprayView({
   const left = pouch.data && ngnPerUsdc ? usdcBaseUnitsToNaira(pouch.data.remaining - inFlight, ngnPerUsdc) : null
   const notArmed = pouch.data && !pouch.data.armed
 
-  return (
-    <ScrollView contentContainerStyle={theme.scroll} style={theme.screen}>
-      <Text style={theme.title}>Spraying {session.party.name ?? ellipsify(session.party.to, 4)}</Text>
+  const landed = notes.filter((n) => n.status === 'landed').length
+  const failed = notes.filter((n) => n.status === 'failed').length
+  const leftShare = left === null ? 1 : Math.min(1, Math.max(0, left / session.pouchNaira))
 
-      <View style={theme.row}>
-        <View>
-          <Text style={theme.muted}>Sprayed</Text>
-          <Text style={[theme.bigNumber, { fontSize: 36 }]} testID="sprayed-total">
-            {formatNaira(sprayedNaira)}
-          </Text>
+  return (
+    <Screen footer={<Button busy={ending} icon="stop" kind="quiet" onPress={confirmEnd} title="End spraying" />}>
+      <View style={{ gap: space.sm }}>
+        <Badge label="Pouch filled" tone="green" />
+        <Text accessibilityRole="header" style={theme.title}>
+          Spraying {session.party.name ?? ellipsify(session.party.to, 4)}
+        </Text>
+      </View>
+
+      <Card>
+        <View style={theme.row}>
+          <View style={{ flex: 1 }}>
+            <Stat label="Sprayed" testID="sprayed-total" value={formatNaira(sprayedNaira)} />
+          </View>
+          <View style={{ flex: 1 }}>
+            <Stat
+              align="right"
+              color={colors.text}
+              label="Left in pouch"
+              size="md"
+              value={left === null ? '…' : formatNaira(Math.max(0, left))}
+            />
+          </View>
         </View>
-        <View style={{ alignItems: 'flex-end' }}>
-          <Text style={theme.muted}>Left in pouch</Text>
-          <Text style={[theme.bigNumber, { fontSize: 28 }]}>
-            {left === null ? '…' : formatNaira(Math.max(0, left))}
-          </Text>
+        <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants" style={track}>
+          <View style={[bar, { width: `${Math.round(leftShare * 100)}%` }]} />
+        </View>
+      </Card>
+
+      <View style={{ alignItems: 'center', paddingVertical: space.sm }}>
+        <View style={[halo, holding && { borderColor: colors.gold, transform: [{ scale: 1.04 }] }]}>
+          <Pressable
+            accessibilityHint={tapMode ? 'Sends one note' : 'Hold, then flick the phone to send notes'}
+            accessibilityLabel={tapMode ? `Spray a ${formatNaira(session.noteNaira)} note` : 'Hold to spray'}
+            accessibilityRole="button"
+            disabled={ending || !sprayer}
+            onPress={tapMode ? () => void spray(true) : undefined}
+            onPressIn={
+              tapMode
+                ? undefined
+                : () => {
+                    setHolding(true)
+                    void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light)
+                  }
+            }
+            onPressOut={tapMode ? undefined : () => setHolding(false)}
+            style={({ pressed }) => [
+              sprayButton,
+              { backgroundColor: holding ? colors.goldDeep : colors.gold },
+              pressed && tapMode && { transform: [{ scale: 0.97 }] },
+              (ending || !sprayer) && { opacity: 0.5 },
+            ]}
+            testID="spray-button"
+          >
+            <View style={noteFace}>
+              <Text style={theme.eyebrow}>Each note</Text>
+              <Text style={{ color: colors.purple, fontFamily: fonts.display, fontSize: 40, letterSpacing: -1 }}>
+                {formatNaira(session.noteNaira)}
+              </Text>
+              <Text style={{ color: colors.purple, fontFamily: fonts.bold, fontSize: 16, textAlign: 'center' }}>
+                {tapMode ? 'Tap to spray' : holding ? 'Flick to spray!' : 'Hold, then flick'}
+              </Text>
+            </View>
+          </Pressable>
         </View>
       </View>
 
-      <Pressable
-        accessibilityHint={tapMode ? 'Sends one note' : 'Hold, then flick the phone to send notes'}
-        accessibilityLabel={tapMode ? `Spray a ${formatNaira(session.noteNaira)} note` : 'Hold to spray'}
-        accessibilityRole="button"
-        disabled={ending || !sprayer}
-        onPress={tapMode ? () => void spray(true) : undefined}
-        onPressIn={tapMode ? undefined : () => setHolding(true)}
-        onPressOut={tapMode ? undefined : () => setHolding(false)}
-        style={{
-          alignItems: 'center',
-          aspectRatio: 1,
-          backgroundColor: holding ? colors.goldDeep : colors.gold,
-          borderRadius: 999,
-          justifyContent: 'center',
-          marginHorizontal: 24,
-        }}
-        testID="spray-button"
-      >
-        <Text style={{ color: colors.purple, fontSize: 30, fontWeight: '900' }}>{formatNaira(session.noteNaira)}</Text>
-        <Text style={{ color: colors.purple, fontSize: 16, fontWeight: '700', textAlign: 'center' }}>
-          {tapMode ? 'Tap to spray' : holding ? 'Flick to spray!' : 'Hold, then flick'}
-        </Text>
-      </Pressable>
-
-      <View style={theme.row}>
-        <Text style={theme.body}>Tap instead of flick</Text>
+      <View style={[theme.card, theme.row, { paddingVertical: space.md }]}>
+        <Text style={theme.strong}>Tap instead of flick</Text>
         <Switch
           accessibilityLabel="Tap instead of flick"
+          ios_backgroundColor={colors.surfaceHigh}
           onValueChange={setTapMode}
           testID="tap-mode"
+          thumbColor={tapMode ? colors.gold : colors.cream}
+          trackColor={{ false: colors.surfaceHigh, true: colors.goldDeep }}
           value={tapMode}
         />
       </View>
 
-      {notArmed && <Text style={theme.danger}>This pouch isn’t active on chain. End it to get its fee SOL back.</Text>}
-      {message ? <Text style={theme.body}>{message}</Text> : null}
-      <Text style={theme.muted}>
-        {notes.filter((n) => n.status === 'landed').length} landed · {sprayer?.pending.length ?? 0} on the way
-        {notes.some((n) => n.status === 'failed')
-          ? ` · ${notes.filter((n) => n.status === 'failed').length} didn’t go`
-          : ''}
-      </Text>
+      {notArmed && <Notice tone="danger">This pouch isn’t active on chain. End it to get its fee SOL back.</Notice>}
+      {message ? <Notice tone="warn">{message}</Notice> : null}
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space.sm }}>
+        <Badge label={`${landed} landed`} tone="green" />
+        <Badge label={`${sprayer?.pending.length ?? 0} on the way`} tone="muted" />
+        {failed ? <Badge label={`${failed} didn’t go`} tone="gold" /> : null}
+      </View>
       <RateLine />
       <ErrorText error={error} />
-      <Button busy={ending} kind="quiet" onPress={confirmEnd} title="End spraying" />
-    </ScrollView>
+    </Screen>
   )
+}
+
+const track: ViewStyle = {
+  backgroundColor: colors.surfaceHigh,
+  borderRadius: radius.pill,
+  height: 8,
+  overflow: 'hidden',
+}
+const bar: ViewStyle = { backgroundColor: colors.gold, borderRadius: radius.pill, height: 8 }
+
+const halo: ViewStyle = {
+  borderColor: colors.goldSoft,
+  borderRadius: radius.pill,
+  borderWidth: 10,
+  padding: 8,
+  width: '86%',
+}
+
+const sprayButton: ViewStyle = {
+  alignItems: 'center',
+  aspectRatio: 1,
+  borderRadius: radius.pill,
+  elevation: 8,
+  justifyContent: 'center',
+  shadowColor: colors.gold,
+  shadowOpacity: 0.45,
+  shadowRadius: 24,
+}
+
+/** A paper-note outline inside the coin, like the notes on the landing page. */
+const noteFace: ViewStyle = {
+  alignItems: 'center',
+  borderColor: 'rgba(59,10,87,0.35)',
+  borderRadius: 10,
+  borderStyle: 'dashed',
+  borderWidth: 1.5,
+  gap: 2,
+  paddingHorizontal: space.xl,
+  paddingVertical: space.lg,
 }

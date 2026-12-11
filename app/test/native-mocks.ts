@@ -14,8 +14,8 @@ vi.mock('expo-secure-store', () => ({
 }))
 
 vi.mock('expo-haptics', () => ({
-  ImpactFeedbackStyle: { Heavy: 'heavy' },
-  NotificationFeedbackType: { Success: 'success' },
+  ImpactFeedbackStyle: { Heavy: 'heavy', Light: 'light' },
+  NotificationFeedbackType: { Success: 'success', Warning: 'warning' },
   impactAsync: vi.fn(),
   notificationAsync: vi.fn(),
 }))

@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { Alert, Linking, ScrollView, Text, TextInput, View } from 'react-native'
+import { Alert, Linking, Pressable, Text, TextInput, View, ViewStyle } from 'react-native'
 import * as Haptics from 'expo-haptics'
 import QRCode from 'react-native-qrcode-svg'
 import { Address, createNoopSigner } from '@solana/kit'
@@ -12,14 +12,29 @@ import {
   partySetupInstructions,
 } from '@owambe/core'
 import { useSeekerWallet } from '@/components/seeker-wallet-provider'
-import { Button, ErrorText } from '@/components/owambe-ui'
+import {
+  Badge,
+  Button,
+  Card,
+  Divider,
+  EmptyState,
+  ErrorText,
+  Eyebrow,
+  Icon,
+  LoadingState,
+  Notice,
+  Screen,
+  ScreenTitle,
+  Stat,
+} from '@/components/owambe-ui'
 import { AccountFeatureConnect } from '@/features/account/account-feature-connect'
 import { RateLine } from '@/features/rate/rate-line'
 import { deleteHostSession, HostSession, loadHostSession, saveHostSession } from '@/features/party/storage'
 import { sendAndConfirmWithWallet } from '@/features/guest/pouch-actions'
 import { AppConfig } from '@/constants/app-config'
-import { colors, theme } from '@/constants/app-styles'
+import { colors, placeholderColor, radius, space, theme } from '@/constants/app-styles'
 import { useRate } from '@/features/rate/use-rate'
+import { noteColor } from './drops'
 import { FallingNotes } from './falling-notes'
 import { usePartyFeed } from './use-party-feed'
 
@@ -121,102 +136,191 @@ export function HostScreen() {
     )
   }
 
-  if (session === undefined) return null
+  if (session === undefined) return <LoadingState label="Opening your party…" />
 
   if (!party) {
     return (
-      <ScrollView contentContainerStyle={theme.scroll} style={theme.screen}>
-        <Text style={theme.title}>Start your party</Text>
-        <Text style={theme.body}>
-          You’ll get a party code for guests to scan. Every note they spray lands in your wallet as USDC, and you see
-          the total here as it grows.
-        </Text>
+      <Screen>
+        <ScreenTitle
+          body="You’ll get a party code for guests to scan. Every note they spray lands in your wallet as USDC, and you watch the total grow here."
+          eyebrow="Celebrant"
+          title="Start your party"
+        />
         {account ? (
           <>
-            <TextInput
-              accessibilityLabel="Name to show guests"
-              autoCapitalize="words"
-              maxLength={24}
-              onChangeText={setName}
-              placeholder="Name to show guests, e.g. Tolu at 30"
-              style={theme.input}
-              value={name}
+            <Card>
+              <Eyebrow color={colors.muted}>Name on your party</Eyebrow>
+              <TextInput
+                accessibilityLabel="Name to show guests"
+                autoCapitalize="words"
+                maxLength={24}
+                onChangeText={setName}
+                placeholder="e.g. Tolu at 30"
+                placeholderTextColor={placeholderColor}
+                style={theme.input}
+                value={name}
+              />
+              <Text style={theme.muted}>Guests see this when they scan your code. You can leave it empty.</Text>
+            </Card>
+            <Steps />
+            <Button
+              busy={busy}
+              icon="party"
+              kind="gold"
+              onPress={() => void start()}
+              testID="start-party"
+              title="Start the party"
             />
-            <Button busy={busy} kind="gold" onPress={() => void start()} title="Start the party" testID="start-party" />
-            <Text style={theme.muted}>One wallet approval. It makes sure your wallet can receive USDC.</Text>
+            <Text style={[theme.muted, { textAlign: 'center' }]}>
+              One wallet approval. It makes sure your wallet can receive USDC.
+            </Text>
           </>
         ) : (
-          <AccountFeatureConnect />
+          <EmptyState
+            body="Your wallet is where the sprayed notes land."
+            icon="wallet"
+            title="Connect your wallet first"
+          >
+            <AccountFeatureConnect />
+          </EmptyState>
         )}
         <ErrorText error={error} />
-      </ScrollView>
+      </Screen>
     )
   }
 
   return (
-    <View style={theme.screen}>
-      <ScrollView contentContainerStyle={theme.scroll}>
-        <Text style={theme.title}>{party.name ?? 'Your party'}</Text>
-        {session ? (
-          <View style={[theme.card, { alignItems: 'center' }]}>
-            <QRCode backgroundColor="#ffffff" color={colors.purple} size={240} value={code} />
-            <Text style={theme.muted}>Guests scan this in Owambe to spray you.</Text>
-          </View>
+    <Screen
+      footer={
+        session ? (
+          <Button icon="stop" kind="quiet" onPress={end} title="End the party" />
         ) : (
-          <Text style={theme.body}>The party is over. Here’s what you received.</Text>
-        )}
+          <Button icon="party" kind="gold" onPress={() => setEnded(null)} title="Start a new party" />
+        )
+      }
+      overlay={<FallingNotes enabled={!!session} notes={notes} />}
+    >
+      <View style={{ gap: space.sm }}>
+        {session ? <Badge label="Live" tone="green" /> : <Badge label="Ended" tone="muted" />}
+        <Text accessibilityRole="header" style={theme.title}>
+          {party.name ?? 'Your party'}
+        </Text>
+      </View>
 
-        <View style={theme.card}>
-          <Text style={theme.muted}>Sprayed so far</Text>
-          <Text style={theme.bigNumber} testID="party-total">
-            {formatNaira(totals.naira)}
-          </Text>
-          <Text style={theme.body}>
-            {formatUsdc(totals.amount)} USDC · {totals.notes} {totals.notes === 1 ? 'note' : 'notes'}
-          </Text>
-          <RateLine />
-          <ErrorText error={feedError ? new Error('Can’t reach the network. Retrying…') : null} />
-        </View>
-
-        {totals.sprayers.length > 0 && (
-          <View style={theme.card}>
-            <Text style={theme.muted}>Top sprayers</Text>
-            {totals.sprayers.slice(0, 5).map((s) => (
-              <View key={s.key} style={theme.row}>
-                <Text style={theme.body}>{s.label}</Text>
-                <Text style={theme.body}>{formatNaira(s.naira)}</Text>
-              </View>
-            ))}
+      {session ? (
+        <Card paper>
+          <QRCode backgroundColor={colors.cream} color={colors.purple} size={232} value={code} />
+          <View style={{ alignItems: 'center', flexDirection: 'row', gap: space.sm }}>
+            <Icon color={colors.inkMuted} name="qr" size={18} />
+            <Text style={[theme.muted, { color: colors.inkMuted }]}>Guests scan this in Owambe to spray you</Text>
           </View>
-        )}
+        </Card>
+      ) : (
+        <Notice tone="success">The party is over. Everything you received is in your wallet.</Notice>
+      )}
 
-        {notes.length > 0 && (
-          <View style={theme.card}>
-            <Text style={theme.muted}>Latest notes</Text>
-            {notes
-              .slice(-6)
-              .reverse()
-              .map((n) => (
-                <Text
-                  key={n.signature}
-                  onPress={() =>
-                    void Linking.openURL(`https://explorer.solana.com/tx/${n.signature}${AppConfig.explorerSuffix}`)
-                  }
-                  style={theme.body}
-                >
-                  {formatNaira(n.nairaValue)} from {n.name ?? 'a guest'} <Text style={theme.link}>view</Text>
+      <Card>
+        <Stat label="Sprayed so far" size="xl" testID="party-total" value={formatNaira(totals.naira)} />
+        <Text style={theme.body}>
+          {formatUsdc(totals.amount)} USDC · {totals.notes} {totals.notes === 1 ? 'note' : 'notes'}
+        </Text>
+        <Divider />
+        <RateLine />
+        {feedError ? <Notice tone="warn">Can’t reach the network. Retrying…</Notice> : null}
+      </Card>
+
+      {session && notes.length === 0 ? (
+        <Notice>Waiting for the first note. Each one shows up here and falls across the screen.</Notice>
+      ) : null}
+
+      {totals.sprayers.length > 0 && (
+        <Card>
+          <Eyebrow>Top sprayers</Eyebrow>
+          {totals.sprayers.slice(0, 5).map((s, i) => (
+            <View key={s.key} style={theme.row}>
+              <View style={{ alignItems: 'center', flexDirection: 'row', flex: 1, gap: space.md }}>
+                <View style={[rankStyle, i === 0 && { backgroundColor: colors.gold }]}>
+                  {i === 0 ? (
+                    <Icon color={colors.ink} name="crown" size={15} />
+                  ) : (
+                    <Text style={[theme.mono, { color: colors.text }]}>{i + 1}</Text>
+                  )}
+                </View>
+                <Text numberOfLines={1} style={[theme.strong, { flex: 1 }]}>
+                  {s.label}
                 </Text>
-              ))}
-          </View>
-        )}
+              </View>
+              <Text style={[theme.strong, { color: colors.gold }]}>{formatNaira(s.naira)}</Text>
+            </View>
+          ))}
+        </Card>
+      )}
 
-        {session ? (
-          <Button kind="quiet" onPress={end} title="End the party" />
-        ) : (
-          <Button kind="gold" onPress={() => setEnded(null)} title="Start a new party" />
-        )}
-      </ScrollView>
-      <FallingNotes enabled={!!session} notes={notes} />
-    </View>
+      {notes.length > 0 && (
+        <Card>
+          <Eyebrow>Latest notes</Eyebrow>
+          {notes
+            .slice(-6)
+            .reverse()
+            .map((n) => (
+              <Pressable
+                accessibilityHint="Opens the transfer in Solana Explorer"
+                accessibilityRole="link"
+                key={n.signature}
+                onPress={() =>
+                  void Linking.openURL(`https://explorer.solana.com/tx/${n.signature}${AppConfig.explorerSuffix}`)
+                }
+                style={({ pressed }) => [theme.row, pressed && { opacity: 0.7 }]}
+              >
+                <View style={{ alignItems: 'center', flexDirection: 'row', flex: 1, gap: space.md }}>
+                  <View style={[noteChip, { backgroundColor: noteColor(n.nairaValue) }]} />
+                  <Text numberOfLines={1} style={[theme.body, { flex: 1 }]}>
+                    <Text style={theme.strong}>{formatNaira(n.nairaValue)}</Text> from {n.name ?? 'a guest'}
+                  </Text>
+                </View>
+                <Text style={theme.link}>view</Text>
+              </Pressable>
+            ))}
+        </Card>
+      )}
+    </Screen>
   )
+}
+
+function Steps() {
+  const steps = [
+    'Show guests your party code.',
+    'They fill a pouch once, then flick their phone to spray.',
+    'Each note lands in your wallet as USDC, priced in naira.',
+  ]
+  return (
+    <Card>
+      <Eyebrow>How it works</Eyebrow>
+      {steps.map((step, i) => (
+        <View key={step} style={{ alignItems: 'flex-start', flexDirection: 'row', gap: space.md }}>
+          <View style={[rankStyle, { backgroundColor: colors.goldSoft }]}>
+            <Text style={[theme.mono, { color: colors.gold }]}>{i + 1}</Text>
+          </View>
+          <Text style={[theme.body, { flex: 1 }]}>{step}</Text>
+        </View>
+      ))}
+    </Card>
+  )
+}
+
+const rankStyle: ViewStyle = {
+  alignItems: 'center',
+  backgroundColor: colors.surfaceHigh,
+  borderRadius: radius.pill,
+  height: 28,
+  justifyContent: 'center',
+  width: 28,
+}
+
+const noteChip: ViewStyle = {
+  borderColor: 'rgba(255,248,231,0.35)',
+  borderRadius: 3,
+  borderWidth: 1,
+  height: 16,
+  width: 28,
 }

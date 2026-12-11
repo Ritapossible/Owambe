@@ -57,3 +57,16 @@ electronic channels". Pitch it as the gesture, in USDC, never as a way around th
 Sentence that sets it apart from Nawó, Doingz and Naira Rain: **guests spray from their own Solana
 wallet, every note is priced in naira with CoinGecko, and the celebrant receives USDC directly, with no
 card and no planner holding the money.**
+
+## Look and feel
+
+The app uses the landing page's design: party-night purple background (`#1A0826`), naira-note gold
+for the one main action on each screen, cream for the second, Bricolage Grotesque for text and
+JetBrains Mono for small labels. Tokens live in `app/constants/app-styles.ts` and the shared pieces
+(Screen, Card, Button, Notice, Stat, EmptyState, LogoMark, icons) in `app/components/owambe-ui.tsx`.
+Fonts are embedded at build time by the expo-font plugin (both SIL OFL 1.1, see
+`app/assets/fonts/OFL.txt`); icons are drawn with react-native-svg, so there is no icon font. The
+app icon, adaptive icon and splash are rendered from `proxy/public/logo.svg`. The main action sits in
+a footer that stays on screen. Haptics: a light tap when the guest starts holding, a heavy one for
+each note sent, a warning buzz when a flick is refused, a success buzz on the celebrant's phone for
+each note received. The "Wallet check" developer screen keeps the template's light look.

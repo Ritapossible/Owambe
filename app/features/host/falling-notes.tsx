@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { AccessibilityInfo, Animated, Easing, StyleSheet, Text, useWindowDimensions, View } from 'react-native'
 import { ReceivedNote } from '@owambe/core'
-import { colors } from '@/constants/app-styles'
+import { colors, fonts } from '@/constants/app-styles'
 import { Drop, NOTE_HEIGHT, NOTE_WIDTH, planDrops } from './drops'
 
 /**
@@ -130,5 +130,5 @@ const styles = StyleSheet.create({
     flex: 1,
     justifyContent: 'center',
   },
-  label: { color: colors.cream, fontSize: 15, fontWeight: '900' },
+  label: { color: colors.cream, fontFamily: fonts.display, fontSize: 15 },
 })

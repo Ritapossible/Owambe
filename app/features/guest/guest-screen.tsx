@@ -1,10 +1,9 @@
 import { useEffect, useState } from 'react'
-import { ScrollView } from 'react-native'
 import { PartyCode } from '@owambe/core'
 import { useSeekerWallet } from '@/components/seeker-wallet-provider'
 import { AccountFeatureConnect } from '@/features/account/account-feature-connect'
 import { GuestSession, loadGuestSession } from '@/features/party/storage'
-import { theme } from '@/constants/app-styles'
+import { EmptyState, LoadingState, Screen } from '@/components/owambe-ui'
 import { PartyScanner } from './party-scanner'
 import { ArmForm } from './arm-form'
 import { SprayView } from './spray-view'
@@ -23,7 +22,7 @@ export function GuestScreen() {
     void loadGuestSession().then(setSession)
   }, [])
 
-  if (session === undefined) return null
+  if (session === undefined) return <LoadingState label="Checking for a filled pouch…" />
 
   if (session) {
     return (
@@ -42,17 +41,23 @@ export function GuestScreen() {
 
   if (!account) {
     return (
-      <ScrollView contentContainerStyle={theme.scroll} style={theme.screen}>
-        <AccountFeatureConnect />
-      </ScrollView>
+      <Screen>
+        <EmptyState
+          body="Your notes come from your own wallet, so connect it before you join a party."
+          icon="wallet"
+          title="Connect your wallet to spray"
+        >
+          <AccountFeatureConnect />
+        </EmptyState>
+      </Screen>
     )
   }
 
   if (!party) {
     return (
-      <ScrollView style={theme.screen}>
+      <Screen>
         <PartyScanner onCode={setParty} />
-      </ScrollView>
+      </Screen>
     )
   }
 

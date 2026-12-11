@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { ScrollView, Text, TextInput, View } from 'react-native'
+import { Text, TextInput } from 'react-native'
 import { useQuery } from '@tanstack/react-query'
 import { Address, getBase64Encoder } from '@solana/kit'
 import {
@@ -12,13 +12,13 @@ import {
   readPouch,
 } from '@owambe/core'
 import { useSeekerWallet } from '@/components/seeker-wallet-provider'
-import { Button, Chips, ErrorText } from '@/components/owambe-ui'
+import { Button, Card, Chips, Divider, ErrorText, Eyebrow, Notice, Screen, ScreenTitle } from '@/components/owambe-ui'
 import { RateLine } from '@/features/rate/rate-line'
 import { rateAgeMs } from '@/features/rate/rate'
 import { useRate } from '@/features/rate/use-rate'
 import { deleteGuestSession, GuestSession, saveGuestSession } from '@/features/party/storage'
 import { AppConfig } from '@/constants/app-config'
-import { theme } from '@/constants/app-styles'
+import { colors, placeholderColor, theme } from '@/constants/app-styles'
 import { ellipsify } from '@/utils/ellipsify'
 import { newPhoneSecret, phoneSignerFromSecret } from './phone-key'
 import { armInstructions, sendAndConfirmWithWallet } from './pouch-actions'
@@ -136,63 +136,73 @@ export function ArmForm({
     }
   }
 
-  return (
-    <ScrollView contentContainerStyle={theme.scroll} style={theme.screen}>
-      <Text style={theme.title}>Spray {party.name ?? ellipsify(party.to, 4)}</Text>
-      <Text style={theme.body}>
-        Fill your pouch once. After that every flick sends one note, with no more wallet pop-ups, and it stops when the
-        pouch is empty.
-      </Text>
+  const quote =
+    ngnPerUsdc && rateFresh
+      ? `${formatNaira(pouchNaira)} is ${formatUsdc(pouchUsdc)} USDC right now, about ${Math.floor(pouchNaira / noteNaira)} notes.`
+      : ngnPerUsdc
+        ? 'Waiting for a fresh naira rate…'
+        : 'Waiting for the naira rate…'
 
-      <View style={theme.card}>
-        <Text style={theme.muted}>Pouch</Text>
+  return (
+    <Screen
+      footer={
+        <Button
+          busy={busy}
+          disabled={!ready}
+          icon="wallet"
+          kind="gold"
+          onPress={() => void arm()}
+          testID="arm-pouch"
+          title={`Fill pouch with ${formatNaira(pouchNaira)}`}
+        />
+      }
+    >
+      <ScreenTitle
+        body="Fill your pouch once. After that every flick sends one note, with no more wallet pop-ups, and it stops when the pouch is empty."
+        eyebrow="Fill your pouch"
+        title={`Spray ${party.name ?? ellipsify(party.to, 4)}`}
+      />
+
+      <Card>
+        <Eyebrow color={colors.muted}>Pouch</Eyebrow>
         <Chips label={formatNaira} onChange={setPouchNaira} options={AppConfig.pouchChoices} value={pouchNaira} />
-        <Text style={theme.muted}>Each note</Text>
+        <Eyebrow color={colors.muted}>Each note</Eyebrow>
         <Chips label={formatNaira} onChange={setNoteNaira} options={AppConfig.noteChoices} value={noteNaira} />
-        <Text style={theme.body}>
-          {ngnPerUsdc && rateFresh
-            ? `${formatNaira(pouchNaira)} is ${formatUsdc(pouchUsdc)} USDC right now, about ${Math.floor(pouchNaira / noteNaira)} notes.`
-            : ngnPerUsdc
-              ? 'Waiting for a fresh naira rate…'
-              : 'Waiting for the naira rate…'}
-        </Text>
+        <Divider />
+        <Text style={ngnPerUsdc && rateFresh ? theme.strong : theme.muted}>{quote}</Text>
         <RateLine />
         {balance !== undefined && <Text style={theme.muted}>Your wallet has {formatUsdc(balance)} USDC.</Text>}
-      </View>
+      </Card>
 
-      <TextInput
-        accessibilityLabel="Your name on the notes"
-        autoCapitalize="words"
-        maxLength={24}
-        onChangeText={setName}
-        placeholder="Your name on the notes (optional)"
-        style={theme.input}
-        value={name}
-      />
+      <Card>
+        <Eyebrow color={colors.muted}>Your name on the notes</Eyebrow>
+        <TextInput
+          accessibilityLabel="Your name on the notes"
+          autoCapitalize="words"
+          maxLength={24}
+          onChangeText={setName}
+          placeholder="Optional, e.g. Ada"
+          placeholderTextColor={placeholderColor}
+          style={theme.input}
+          value={name}
+        />
+      </Card>
 
-      {ownParty && <Text style={theme.danger}>This is your own party code. Use another wallet to spray.</Text>}
-      {tooLittle && <Text style={theme.danger}>Your wallet doesn’t have enough USDC for this pouch.</Text>}
+      {ownParty && <Notice tone="danger">This is your own party code. Use another wallet to spray.</Notice>}
+      {tooLittle && <Notice tone="danger">Your wallet doesn’t have enough USDC for this pouch.</Notice>}
       {oldDelegate && (
-        <Text style={theme.danger} testID="replaces-approval">
+        <Notice testID="replaces-approval" tone="warn">
           Your USDC account already lets {ellipsify(oldDelegate, 4)} spend{' '}
           {formatUsdc(usdcAccount.data!.delegatedAmount)} USDC. Filling this pouch replaces that approval.
-        </Text>
+        </Notice>
       )}
-      <Button
-        busy={busy}
-        disabled={!ready}
-        kind="gold"
-        onPress={() => void arm()}
-        title={`Fill pouch with ${formatNaira(pouchNaira)}`}
-        testID="arm-pouch"
-      />
-      <Text style={theme.muted}>
+      <Notice>
         One wallet approval. Your USDC stays in your wallet until you flick. Solana’s token program stops a key on this
         phone from sending more than {formatUsdc(pouchUsdc)} USDC in total; the app is what sends each note to this
         celebrant. Plus 0.002 SOL for note fees, which comes back when you end.
-      </Text>
+      </Notice>
       <ErrorText error={error} />
       <Button kind="quiet" onPress={onCancel} title="Scan a different code" />
-    </ScrollView>
+    </Screen>
   )
 }
