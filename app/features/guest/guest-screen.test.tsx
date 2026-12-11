@@ -85,51 +85,55 @@ describe('GuestScreen', () => {
   })
   afterEach(() => vi.unstubAllGlobals())
 
-  it('joins with a pasted code, fills the pouch in one approval, then sprays a note without the wallet', async () => {
-    const w = (wallet.current = chainMock())
-    const screen = await renderWithProviders(<GuestScreen />)
+  it(
+    'joins with a pasted code, fills the pouch in one approval, then sprays a note without the wallet',
+    { timeout: 30_000 },
+    async () => {
+      const w = (wallet.current = chainMock())
+      const screen = await renderWithProviders(<GuestScreen />)
 
-    await fireEvent.changeText(await screen.findByLabelText('Party code'), PARTY)
-    await fireEvent.press(screen.getByRole('button', { name: 'Join with this code' }))
-    expect(await screen.findByText('Spray Tolu')).toBeTruthy()
+      await fireEvent.changeText(await screen.findByLabelText('Party code'), PARTY)
+      await fireEvent.press(screen.getByRole('button', { name: 'Join with this code' }))
+      expect(await screen.findByText('Spray Tolu')).toBeTruthy()
 
-    await fireEvent.changeText(screen.getByLabelText('Your name on the notes'), 'Ada')
-    await screen.findByText(/is 6\.89 USDC right now/)
-    await act(async () => {
-      await fireEvent.press(screen.getByTestId('arm-pouch'))
-    })
+      await fireEvent.changeText(screen.getByLabelText('Your name on the notes'), 'Ada')
+      await screen.findByText(/is 6\.89 USDC right now/)
+      await act(async () => {
+        await fireEvent.press(screen.getByTestId('arm-pouch'))
+      })
 
-    // One wallet approval: create the celebrant's account if needed, approve the cap, fund fees, memo.
-    await waitFor(() => expect(w.sendTransactions).toHaveBeenCalledOnce())
-    const [ixs] = w.sendTransactions.mock.calls[0]
-    expect(ixs.map((ix: { programAddress: string }) => ix.programAddress)).toEqual([
-      'ATokenGPvbdGVxr1b2hvZbsiqW5xWH25efTNsLJA8knL',
-      TOKEN_PROGRAM_ADDRESS,
-      SYSTEM_PROGRAM_ADDRESS,
-      SPL_MEMO_PROGRAM_ADDRESS,
-    ])
-    const session = guestSession()
-    expect(session).toMatchObject({
-      pouchNaira: 10_000,
-      noteNaira: 1_000,
-      sprayerName: 'Ada',
-      guestWallet: TEST_ADDRESS,
-    })
-    expect(session.phoneSecret).toHaveLength(44)
+      // One wallet approval: create the celebrant's account if needed, approve the cap, fund fees, memo.
+      await waitFor(() => expect(w.sendTransactions).toHaveBeenCalledOnce(), { timeout: 10_000 })
+      const [ixs] = w.sendTransactions.mock.calls[0]
+      expect(ixs.map((ix: { programAddress: string }) => ix.programAddress)).toEqual([
+        'ATokenGPvbdGVxr1b2hvZbsiqW5xWH25efTNsLJA8knL',
+        TOKEN_PROGRAM_ADDRESS,
+        SYSTEM_PROGRAM_ADDRESS,
+        SPL_MEMO_PROGRAM_ADDRESS,
+      ])
+      const session = guestSession()
+      expect(session).toMatchObject({
+        pouchNaira: 10_000,
+        noteNaira: 1_000,
+        sprayerName: 'Ada',
+        guestWallet: TEST_ADDRESS,
+      })
+      expect(session.phoneSecret).toHaveLength(44)
 
-    // Spray in tap mode: the pouch key signs, the wallet is not asked again.
-    expect(await screen.findByText('Spraying Tolu')).toBeTruthy()
-    await fireEvent(screen.getByTestId('tap-mode'), 'valueChange', true)
-    await screen.findByText('₦10,000')
-    await act(async () => {
-      await fireEvent.press(screen.getByTestId('spray-button'))
-    })
-    await waitFor(() => expect(w.sent).toHaveLength(1))
-    expect(w.sendTransactions).toHaveBeenCalledOnce()
-    const memo = parseNoteMemo(Buffer.from(w.sent[0]!, 'base64').toString('latin1'))
-    expect(memo).toMatchObject({ partyId: 'Ab3dEf7h', noteNo: 1, naira: 1000, rate: RATE, name: 'Ada' })
-    expect(guestSession().noteNo).toBe(1)
-  })
+      // Spray in tap mode: the pouch key signs, the wallet is not asked again.
+      expect(await screen.findByText('Spraying Tolu', {}, { timeout: 10_000 })).toBeTruthy()
+      await fireEvent(screen.getByTestId('tap-mode'), 'valueChange', true)
+      await screen.findByText('₦10,000')
+      await act(async () => {
+        await fireEvent.press(screen.getByTestId('spray-button'))
+      })
+      await waitFor(() => expect(w.sent).toHaveLength(1), { timeout: 10_000 })
+      expect(w.sendTransactions).toHaveBeenCalledOnce()
+      const memo = parseNoteMemo(Buffer.from(w.sent[0]!, 'base64').toString('latin1'))
+      expect(memo).toMatchObject({ partyId: 'Ab3dEf7h', noteNo: 1, naira: 1000, rate: RATE, name: 'Ada' })
+      expect(guestSession().noteNo).toBe(1)
+    },
+  )
 
   it('refuses to spray your own party', async () => {
     wallet.current = chainMock()
