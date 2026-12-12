@@ -98,15 +98,78 @@ export function rateAgeMs(rate: Rate | undefined, now: number): number {
   return rate.ageMs + Math.max(0, now - rate.receivedAt)
 }
 
+/**
+ * CoinGecko's public price endpoint, asked directly when the rate proxy can't be reached (some mobile
+ * networks can't resolve or reach vercel.app). No key: the CoinGecko key stays on the proxy and never
+ * ships in the app. Same currencies as the proxy asks for.
+ */
+export const COINGECKO_PUBLIC_RATE_URL =
+  'https://api.coingecko.com/api/v3/simple/price?ids=usd-coin&vs_currencies=ngn,usd,gbp,eur,cad,ghs,kes,zar&include_24hr_change=true&include_last_updated_at=true'
+
+/** How long the phone waits for one rate answer before trying the next source. */
+export const RATE_TIMEOUT_MS = 8_000
+
+/** CoinGecko's own answer, shaped like the proxy's. */
+export function parseCoingeckoPublic(json: unknown, receivedAt: number): Rate {
+  const entry = (json as Record<string, Record<string, unknown>> | null)?.['usd-coin'] ?? {}
+  const perUsdc: Record<string, number> = {}
+  for (const code of Object.keys(HOME_CURRENCIES)) if (typeof entry[code] === 'number') perUsdc[code] = entry[code]
+  const updated = Number(entry.last_updated_at)
+  return parseRateBody(
+    {
+      ngnPerUsdc: entry.ngn,
+      usdPerUsdc: entry.usd,
+      ngnChange24hPct: entry.ngn_24h_change,
+      perUsdc,
+      updatedAt: Number.isFinite(updated) ? updated * 1000 : 0,
+      fetchedAt: receivedAt,
+      ageMs: 0,
+      stale: false,
+      attribution: 'Data by CoinGecko (https://www.coingecko.com)',
+    },
+    receivedAt,
+  )
+}
+
+/** fetch with a time limit: a request on a bad network can otherwise hang with no answer and no error. */
+export async function fetchJson(fetcher: typeof fetch, url: string, timeoutMs: number): Promise<unknown> {
+  const controller = new AbortController()
+  let timer: ReturnType<typeof setTimeout> | undefined
+  const timeout = new Promise<never>((_, reject) => {
+    timer = setTimeout(() => {
+      controller.abort()
+      reject(new Error('The rate service timed out'))
+    }, timeoutMs)
+  })
+  try {
+    const res = await Promise.race([
+      fetcher(url, { headers: { accept: 'application/json' }, signal: controller.signal }),
+      timeout,
+    ])
+    if (!res.ok) throw new Error(`The rate service answered ${res.status}`)
+    return await Promise.race([res.json(), timeout])
+  } finally {
+    clearTimeout(timer)
+  }
+}
+
+/** The rate from Owambe's proxy, or straight from CoinGecko when the proxy can't be reached. */
 export async function fetchRate(
   url: string,
   fetcher: typeof fetch = fetch,
   now: () => number = Date.now,
+  timeoutMs: number = RATE_TIMEOUT_MS,
 ): Promise<Rate> {
   if (!url) throw new Error('No rate service is set. Add EXPO_PUBLIC_RATE_URL to .env.')
-  const res = await fetcher(url, { headers: { accept: 'application/json' } })
-  if (!res.ok) throw new Error(`The rate service answered ${res.status}`)
-  return parseRateBody(await res.json(), now())
+  try {
+    return parseRateBody(await fetchJson(fetcher, url, timeoutMs), now())
+  } catch (proxyError) {
+    try {
+      return parseCoingeckoPublic(await fetchJson(fetcher, COINGECKO_PUBLIC_RATE_URL, timeoutMs), now())
+    } catch {
+      throw proxyError
+    }
+  }
 }
 
 /** The naira price of USDC over the last 24 hours (proxy /api/history). */
@@ -132,7 +195,5 @@ export function historyUrl(rateUrl: string): string | undefined {
 
 export async function fetchHistory(url: string | undefined, fetcher: typeof fetch = fetch): Promise<History> {
   if (!url) throw new Error('No history service is set')
-  const res = await fetcher(url, { headers: { accept: 'application/json' } })
-  if (!res.ok) throw new Error(`The history service answered ${res.status}`)
-  return parseHistoryBody(await res.json())
+  return parseHistoryBody(await fetchJson(fetcher, url, RATE_TIMEOUT_MS))
 }

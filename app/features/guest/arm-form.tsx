@@ -228,8 +228,8 @@ export function ArmForm({
       )}
       <Notice>
         One wallet approval. Your USDC stays in your wallet until you flick. Solana’s token program stops a key on this
-        phone from sending more than {formatUsdc(pouchUsdc)} USDC in total; the app is what sends each note to this
-        celebrant. Plus 0.002 SOL for note fees, which comes back when you end.
+        phone from sending more than {pouchUsdc > 0n ? `${formatUsdc(pouchUsdc)} USDC` : 'the pouch'} in total; the app
+        is what sends each note to this celebrant. Plus 0.002 SOL for note fees, which comes back when you end.
       </Notice>
       <ErrorText error={error} />
       <Button kind="quiet" onPress={onCancel} title="Scan a different code" />

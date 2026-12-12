@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 import {
+  COINGECKO_PUBLIC_RATE_URL,
   describeNairaMove,
   fetchHistory,
   fetchRate,
@@ -101,5 +102,26 @@ describe('rate', () => {
       ),
     ).toBe('M0.0,20.0 L50.0,0.0 L100.0,10.0')
     expect(sparkPath([[0, 1400]], 100, 20)).toBe('')
+  })
+
+  it('asks CoinGecko directly when the proxy can’t be reached, with no key', async () => {
+    const asked: { url: string; headers: Record<string, string> }[] = []
+    const f = vi.fn(async (url: string, init: { headers: Record<string, string> }) => {
+      asked.push({ url, headers: init.headers })
+      if (url.includes('x.test')) throw new TypeError('Network request failed')
+      return Response.json({
+        'usd-coin': { ngn: 1368.2, usd: 0.9999, gbp: 0.773, ngn_24h_change: -0.1, last_updated_at: 1 },
+      })
+    })
+    const rate = await fetchRate('https://x.test/api/rate', f as never, () => 5)
+    expect(rate).toMatchObject({ ngnPerUsdc: 1368.2, usdPerUsdc: 0.9999, perUsdc: { gbp: 0.773 }, stale: false })
+    expect(asked[1]!.url).toBe(COINGECKO_PUBLIC_RATE_URL)
+    expect(JSON.stringify(asked[1]!.headers)).not.toMatch(/x-cg/i)
+  })
+
+  it('gives up on a request that hangs instead of waiting forever', async () => {
+    const f = vi.fn(() => new Promise<Response>(() => {}))
+    await expect(fetchRate('https://x.test/api/rate', f as never, Date.now, 20)).rejects.toThrow(/timed out/)
+    expect(f).toHaveBeenCalledTimes(2)
   })
 })
