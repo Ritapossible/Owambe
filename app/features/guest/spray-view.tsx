@@ -169,6 +169,8 @@ export function SprayView({
   const ngnPerUsdc = rate.data?.ngnPerUsdc
   const left = pouch.data && ngnPerUsdc ? usdcBaseUnitsToNaira(pouch.data.remaining - inFlight, ngnPerUsdc) : null
   const notArmed = pouch.data && !pouch.data.armed
+  // No allowance and no fee SOL: the fill never went through, so nothing left the guest's wallet.
+  const neverFilled = notArmed && pouch.data!.feeLamports === 0n
   const homeSprayed = home && sprayedNaira > 0 ? formatNairaIn(sprayedNaira, rate.data, home) : undefined
 
   const landed = notes.filter((n) => n.status === 'landed').length
@@ -178,7 +180,7 @@ export function SprayView({
   return (
     <Screen footer={<Button busy={ending} icon="stop" kind="quiet" onPress={confirmEnd} title="End spraying" />}>
       <View style={{ gap: space.sm }}>
-        <Badge label="Pouch filled" tone="green" />
+        {neverFilled ? <Badge label="Pouch not filled" tone="gold" /> : <Badge label="Pouch filled" tone="green" />}
         <Text accessibilityRole="header" style={theme.title}>
           Spraying {session.party.name ?? ellipsify(session.party.to, 4)}
         </Text>
@@ -260,7 +262,13 @@ export function SprayView({
         />
       </View>
 
-      {notArmed && <Notice tone="danger">This pouch isn’t active on chain. End it to get its fee SOL back.</Notice>}
+      {neverFilled ? (
+        <Notice testID="never-filled" tone="danger">
+          Your pouch didn’t go through, so nothing left your wallet. Tap End spraying, then fill a new pouch.
+        </Notice>
+      ) : notArmed ? (
+        <Notice tone="danger">This pouch isn’t active on chain. End it to get its fee SOL back.</Notice>
+      ) : null}
       {message ? <Notice tone="warn">{message}</Notice> : null}
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space.sm }}>
         <Badge label={`${landed} landed`} tone="green" />

@@ -3,6 +3,7 @@ import { Text, TextInput } from 'react-native'
 import { useQuery } from '@tanstack/react-query'
 import { Address, getBase64Encoder } from '@solana/kit'
 import {
+  DEFAULT_FEE_FUND_LAMPORTS,
   FLICK_BLOCK_MESSAGES,
   findUsdcAccount,
   formatNaira,
@@ -23,10 +24,27 @@ import { deleteGuestSession, GuestSession, saveGuestSession } from '@/features/p
 import { AppConfig } from '@/constants/app-config'
 import { colors, placeholderColor, theme } from '@/constants/app-styles'
 import { ellipsify } from '@/utils/ellipsify'
+import { refusedBeforeSending } from '@/utils/format-error'
 import { newPhoneSecret, phoneSignerFromSecret } from './phone-key'
 import { armInstructions, sendAndConfirmWithWallet } from './pouch-actions'
 
 const HOME_CHOICES = ['ngn', ...(Object.keys(HOME_CURRENCIES) as HomeCurrency[])] as const
+
+/** Rent for a USDC account, paid by the guest when the celebrant has none yet. */
+const TOKEN_ACCOUNT_RENT_LAMPORTS = 2_039_280n
+/** Headroom for the transaction fee and priority fee. */
+const FEE_HEADROOM_LAMPORTS = 100_000n
+
+/** Devnet SOL the guest's wallet needs to fill a pouch: the note-fee fund, maybe the celebrant's USDC account, and fees. */
+export function solNeededToArm(celebrantHasUsdcAccount: boolean): bigint {
+  return (
+    DEFAULT_FEE_FUND_LAMPORTS + (celebrantHasUsdcAccount ? 0n : TOKEN_ACCOUNT_RENT_LAMPORTS) + FEE_HEADROOM_LAMPORTS
+  )
+}
+
+function formatSol(lamports: bigint): string {
+  return (Number(lamports) / 1e9).toFixed(4).replace(/0+$/, '').replace(/\.$/, '')
+}
 
 export function ArmForm({
   party,
@@ -74,6 +92,19 @@ export function ArmForm({
       return readPouch(getBase64Encoder().encode(info.value.data[0]))
     },
   })
+  // The guest's SOL, checked before the wallet opens: with too little, Solana refuses the pouch outright.
+  const sol = useQuery({
+    enabled: !!account && !!atas,
+    queryKey: ['arm-sol', chain, account?.address, atas?.celebrant],
+    queryFn: async () => {
+      const [{ value: lamports }, celebrant] = await Promise.all([
+        client.rpc.getBalance(account!.address, { commitment: 'confirmed' }).send(),
+        client.rpc.getAccountInfo(atas!.celebrant, { commitment: 'confirmed', encoding: 'base64' }).send(),
+      ])
+      return { lamports, needed: solNeededToArm(!!celebrant.value) }
+    },
+  })
+  const tooLittleSol = !!sol.data && sol.data.lamports < sol.data.needed
   const balance = usdcAccount.data?.balance
   const oldDelegate = usdcAccount.data?.delegatedAmount ? usdcAccount.data.delegate : null
 
@@ -85,7 +116,7 @@ export function ArmForm({
   const tooLittle = balance !== undefined && pouchUsdc > balance
   // CoinGecko's dollar price of USDC: a pouch isn't filled while USDC is off its $1 peg.
   const onPeg = usdcOnPeg(rate.data?.usdPerUsdc)
-  const ready = !!account && !!atas && !!ngnPerUsdc && rateFresh && onPeg && !ownParty && !tooLittle
+  const ready = !!account && !!atas && !!ngnPerUsdc && rateFresh && onPeg && !ownParty && !tooLittle && !tooLittleSol
 
   async function arm() {
     if (!account || !atas || !ngnPerUsdc) return
@@ -132,12 +163,14 @@ export function ArmForm({
         .getBalance(signer.address)
         .send()
         .catch(() => ({ value: 0n }))
-      const unsure = e instanceof Error && e.message.includes('did not confirm')
+      // A preflight refusal means the transaction never ran, so there is no pouch to keep.
+      const unsure = !refusedBeforeSending(e) && e instanceof Error && e.message.includes('did not confirm')
       if (lamports > 0n || unsure) {
         onArmed(session)
       } else {
         await deleteGuestSession()
         setError(e)
+        void sol.refetch()
       }
     } finally {
       setBusy(false)
@@ -220,6 +253,13 @@ export function ArmForm({
       )}
       {ownParty && <Notice tone="danger">This is your own party code. Use another wallet to spray.</Notice>}
       {tooLittle && <Notice tone="danger">Your wallet doesn’t have enough USDC for this pouch.</Notice>}
+      {tooLittleSol && (
+        <Notice testID="needs-sol" tone="danger">
+          Your wallet has {formatSol(sol.data!.lamports)} SOL, and filling a pouch needs about{' '}
+          {formatSol(sol.data!.needed)} SOL on devnet for fees. Get free devnet SOL at faucet.solana.com for{' '}
+          {ellipsify(account!.address, 4)}, then come back.
+        </Notice>
+      )}
       {oldDelegate && (
         <Notice testID="replaces-approval" tone="warn">
           Your USDC account already lets {ellipsify(oldDelegate, 4)} spend{' '}

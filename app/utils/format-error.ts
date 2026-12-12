@@ -71,6 +71,54 @@ export const NO_SOL_MESSAGE =
 
 const NO_SOL_PATTERNS = [/no record of a prior credit/i, /insufficient funds for fee/i, /insufficient lamports/i]
 
+/** Shown when Solana turned a transaction down because its blockhash expired while the wallet was open. */
+export const EXPIRED_MESSAGE =
+  'That took too long in your wallet, so Solana turned it down. Nothing was sent. Tap Try again and approve within a minute.'
+
+/**
+ * @solana/kit error codes (release builds carry only the code, as "Solana error #…"). A failed preflight
+ * (-32002) carries the transaction's own error as its cause.
+ */
+const KIT = {
+  preflightFailed: -32002,
+  accountNotFound: 7050003,
+  noFundsForFee: 7050005,
+  alreadyProcessed: 7050007,
+  blockhashNotFound: 7050008,
+  noFundsForRent: 7050031,
+  instructionNoFunds: 4615006,
+} as const
+
+function kitCode(error: unknown): number | undefined {
+  const context =
+    error && typeof error === 'object' && 'context' in error ? (error as { context?: unknown }).context : undefined
+  const code = context && typeof context === 'object' ? (context as { __code?: unknown }).__code : undefined
+  if (typeof code === 'number') return code
+  const match = /Solana error #(-?\d+)/.exec(rawMessage(error))
+  return match ? Number(match[1]) : undefined
+}
+
+/** True when Solana refused the transaction in its preflight check, so it never ran and nothing moved. */
+export function refusedBeforeSending(error: unknown): boolean {
+  return chain(error).some((e) => kitCode(e) === KIT.preflightFailed)
+}
+
+/** Plain words for a transaction Solana turned down, from the kit codes anywhere in the error's causes. */
+export function transactionErrorMessage(error: unknown): string | undefined {
+  const codes = chain(error)
+    .map(kitCode)
+    .filter((c): c is number => c !== undefined)
+  if (!codes.length) return undefined
+  const has = (...wanted: number[]) => codes.some((c) => wanted.includes(c))
+  if (has(KIT.accountNotFound, KIT.noFundsForFee, KIT.noFundsForRent, KIT.instructionNoFunds)) return NO_SOL_MESSAGE
+  if (has(KIT.blockhashNotFound)) return EXPIRED_MESSAGE
+  if (has(KIT.alreadyProcessed)) return 'That already went through. Pull down to refresh.'
+  const inner = codes.find((c) => c !== KIT.preflightFailed)
+  if (has(KIT.preflightFailed))
+    return `Solana turned this down before it ran${inner ? ` (code ${inner})` : ''}. Nothing was sent. Tap Try again.`
+  return `Solana reported an error (code ${codes[0]}). Tap Try again.`
+}
+
 /** The Seeker Connect error code on this error, if it is one. */
 export function walletErrorCode(error: unknown): string | undefined {
   if (!error || typeof error !== 'object' || !('code' in error)) return undefined
@@ -91,6 +139,8 @@ export function formatError(error: unknown) {
   if (code && WALLET_MESSAGES[code]) return WALLET_MESSAGES[code]
   if (code === 'wallet-error') return `Your wallet reported a problem: ${rawMessage(error).trim() || 'no details'}`
   if (chain(error).some((e) => NO_SOL_PATTERNS.some((pattern) => pattern.test(rawMessage(e))))) return NO_SOL_MESSAGE
+  const fromSolana = transactionErrorMessage(error)
+  if (fromSolana) return fromSolana
   if (isNetworkError(error)) return NETWORK_MESSAGE
   const message = rawMessage(error).trim()
   return message.length > 0 ? message : 'Unknown error occurred'

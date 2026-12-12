@@ -13,7 +13,7 @@ import {
   signTransactionMessageWithSigners,
 } from '@solana/kit'
 import { readSignedTransaction, signingMode } from './wallet-send'
-import { formatError, isWalletError, NO_SOL_MESSAGE, WALLET_MESSAGES } from './format-error'
+import { formatError, isWalletError, NO_SOL_MESSAGE, refusedBeforeSending, WALLET_MESSAGES } from './format-error'
 
 const base = { supportedTransactionVersions: [0], features: [] as string[], supportsSignAndSendTransactions: true }
 
@@ -111,6 +111,33 @@ describe('wallet errors', () => {
         new Error('Transaction simulation failed: Attempt to debit an account but found no record of a prior credit.'),
       ),
     ).toBe(NO_SOL_MESSAGE)
+  })
+
+  it('names the reason when Solana refuses a transaction, from kit codes alone (release builds)', () => {
+    const kit = (code: number, cause?: unknown) =>
+      Object.assign(
+        new Error(
+          `Solana error #${code}; Decode this error by running \`npx @solana/errors decode -- ${code} 'X19j'\``,
+        ),
+        {
+          context: { __code: code },
+          cause,
+        },
+      )
+    expect(refusedBeforeSending(kit(-32002, kit(7050003)))).toBe(true)
+    expect(refusedBeforeSending(new Error('The transaction did not confirm in time'))).toBe(false)
+    expect(formatError(kit(-32002, kit(7050003)))).toBe(NO_SOL_MESSAGE)
+    expect(formatError(kit(-32002, kit(7050005)))).toBe(NO_SOL_MESSAGE)
+    expect(formatError(kit(-32002, kit(7050008)))).toMatch(/took too long in your wallet/)
+    expect(formatError(kit(-32002, kit(7050012)))).toBe(
+      'Solana turned this down before it ran (code 7050012). Nothing was sent. Tap Try again.',
+    )
+    // Exactly what the phone showed: the message alone, no context object.
+    expect(
+      formatError(
+        new Error("Solana error #-32002; Decode this error by running `npx @solana/errors decode -- -32002 'X19j'`"),
+      ),
+    ).toBe('Solana turned this down before it ran. Nothing was sent. Tap Try again.')
   })
 
   it('leaves ordinary errors alone', () => {

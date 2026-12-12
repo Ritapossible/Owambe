@@ -40,7 +40,10 @@ function chainMock() {
     getSignatureStatuses: vi.fn((sigs: string[]) => ({
       send: async () => ({ value: sigs.map(() => ({ confirmationStatus: 'confirmed', err: null })) }),
     })),
-    getBalance: vi.fn(() => ({ send: async () => ({ value: 2_000_000n }) })),
+    // The guest's wallet holds 1 devnet SOL; a pouch key holds its 0.002 SOL fee fund.
+    getBalance: vi.fn((who: string) => ({
+      send: async () => ({ value: who === TEST_ADDRESS ? 1_000_000_000n : 2_000_000n }),
+    })),
     getLatestBlockhash: vi.fn(() => ({
       send: async () => ({
         value: { blockhash: 'EtWTRABZaYq6iMfeYKouRu166VU2xqa1wcaWoxPkrZBG', lastValidBlockHeight: 100n },
@@ -190,7 +193,9 @@ describe('GuestScreen', () => {
     })
     w.sendTransactions.mockRejectedValueOnce(ended)
     // A brand-new pouch key holds no SOL until the wallet's transaction lands.
-    w.client.rpc.getBalance.mockImplementation(() => ({ send: async () => ({ value: 0n }) }))
+    w.client.rpc.getBalance.mockImplementation((who: string) => ({
+      send: async () => ({ value: who === TEST_ADDRESS ? 1_000_000_000n : 0n }),
+    }))
     const screen = await renderWithProviders(<GuestScreen />)
     await fireEvent.changeText(await screen.findByLabelText('Party code'), PARTY)
     await fireEvent.press(screen.getByRole('button', { name: 'Join with this code' }))
@@ -209,6 +214,20 @@ describe('GuestScreen', () => {
     })
     await waitFor(() => expect(w.sendTransactions).toHaveBeenCalledTimes(2), { timeout: 10_000 })
     expect(await screen.findByText('Spraying Tolu', {}, { timeout: 10_000 })).toBeTruthy()
+  })
+
+  it('asks for devnet SOL before opening the wallet when the guest has too little for fees', async () => {
+    const w = (wallet.current = chainMock())
+    w.client.rpc.getBalance.mockImplementation(() => ({ send: async () => ({ value: 1_000_000n }) }))
+    const screen = await renderWithProviders(<GuestScreen />)
+    await fireEvent.changeText(await screen.findByLabelText('Party code'), PARTY)
+    await fireEvent.press(screen.getByRole('button', { name: 'Join with this code' }))
+    const notice = await screen.findByTestId('needs-sol')
+    expect(JSON.stringify(notice.props.children)).toMatch(/faucet\.solana\.com/)
+    await act(async () => {
+      await fireEvent.press(screen.getByTestId('arm-pouch'))
+    })
+    expect(w.sendTransactions).not.toHaveBeenCalled()
   })
 
   it('will not fill the pouch with a naira rate older than five minutes', async () => {
