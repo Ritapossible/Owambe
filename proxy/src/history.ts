@@ -5,7 +5,7 @@
  * points for a small chart on the celebrant's screen. Cached for 5 minutes per instance and at the
  * edge: the chart moves slowly, and a whole party costs CoinGecko a handful of calls an hour.
  */
-import { MAX_NGN_PER_USDC, MIN_NGN_PER_USDC } from './rate.js';
+import { MAX_NGN_PER_USDC, MIN_NGN_PER_USDC, staleReason } from './rate.js';
 
 export type HistoryBody = {
   points: [number, number][];
@@ -97,10 +97,13 @@ export function createHistoryHandler(cfg: HistoryConfig) {
       cached = await inflight;
       return json(cached, 200, 300);
     } catch (err) {
-      console.error(`history refresh failed: ${err instanceof Error ? err.message : err}`);
+      const message = err instanceof Error ? err.message : String(err);
+      console.error(`history refresh failed: ${message}`);
       // An old chart is still a fair picture of the day; serve it rather than nothing.
       if (cached) return json(cached, 200, 0);
-      return json({ error: 'History unavailable' }, 502, 0);
+      // The cause in safe words (a status code, never the key or a URL), as /api/rate gives it.
+      const reason = message.includes('no naira history') ? 'CoinGecko sent no naira history' : staleReason(message);
+      return json({ error: 'History unavailable', reason }, 502, 0);
     }
   };
 }

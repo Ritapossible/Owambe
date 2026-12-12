@@ -42,4 +42,13 @@ describe('naira history', () => {
     expect(res.status).toBe(200);
     expect((await res.json()).points).toHaveLength(10);
   });
+
+  it('says why in safe words when there is no chart to fall back on', async () => {
+    const f = vi.fn(async () => new Response('', { status: 401 }));
+    const res = await createHistoryHandler({ apiKey: 'secret-key', fetch: f as never })(new Request('https://x.test/api/history'));
+    expect(res.status).toBe(502);
+    const body = await res.text();
+    expect(JSON.parse(body)).toEqual({ error: 'History unavailable', reason: 'CoinGecko answered 401' });
+    expect(body).not.toContain('secret-key');
+  });
 });
