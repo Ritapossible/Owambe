@@ -8,8 +8,10 @@ import {
   encodePartyCode,
   nairaToUsdcBaseUnits,
   parseNoteMemo,
+  parsePartyCode,
   SPL_MEMO_PROGRAM_ADDRESS,
 } from '@owambe/core'
+import { newPhoneSecret, phoneSignerFromSecret } from '@/features/guest/phone-key'
 import { AppConfig } from '@/constants/app-config'
 import { GuestScreen } from '@/features/guest/guest-screen'
 import { secureStoreData } from '@/test/native-mocks'
@@ -134,6 +136,49 @@ describe('GuestScreen', () => {
       const memo = parseNoteMemo(Buffer.from(w.sent[0]!, 'base64').toString('latin1'))
       expect(memo).toMatchObject({ partyId: 'Ab3dEf7h', noteNo: 1, naira: 1000, rate: RATE, name: 'Ada' })
       expect(guestSession().noteNo).toBe(1)
+    },
+  )
+
+  it(
+    'after the app is killed mid-party, reopens straight into the same pouch and numbers the next note after the last',
+    { timeout: 30_000 },
+    async () => {
+      // A pouch saved before the crash: 7 notes already sent, no wallet connected after relaunch.
+      const secret = newPhoneSecret()
+      const signer = await phoneSignerFromSecret(secret)
+      secureStoreData.set(
+        'owambe.guest.v1',
+        JSON.stringify({
+          v: 1,
+          party: parsePartyCode(PARTY),
+          guestWallet: TEST_ADDRESS,
+          phoneSecret: secret,
+          phoneKey: signer.address,
+          pouchNaira: 10_000,
+          noteNaira: 1_000,
+          sprayerName: 'Ada',
+          noteNo: 7,
+          createdAt: 1,
+        }),
+      )
+      const w = chainMock()
+      // Relaunched with no wallet connected: the saved pouch key is all it needs.
+      Object.assign(w, { account: null })
+      wallet.current = w
+      const screen = await renderWithProviders(<GuestScreen />)
+
+      expect(await screen.findByText('Spraying Tolu', {}, { timeout: 10_000 })).toBeTruthy()
+      await fireEvent(screen.getByTestId('tap-mode'), 'valueChange', true)
+      await screen.findByText('₦10,000')
+      await act(async () => {
+        await fireEvent.press(screen.getByTestId('spray-button'))
+      })
+      await waitFor(() => expect(w.sent).toHaveLength(1), { timeout: 10_000 })
+      // The wallet isn't asked for anything: the saved pouch key signs on its own.
+      expect(w.sendTransactions).not.toHaveBeenCalled()
+      const memo = parseNoteMemo(Buffer.from(w.sent[0]!, 'base64').toString('latin1'))
+      expect(memo).toMatchObject({ partyId: 'Ab3dEf7h', noteNo: 8, name: 'Ada' })
+      expect(guestSession().noteNo).toBe(8)
     },
   )
 
