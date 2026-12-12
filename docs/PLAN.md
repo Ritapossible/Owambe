@@ -4,7 +4,7 @@ Submit by **Tuesday 15 December, 17:00 UTC (18:00 Lagos)**; hard deadline 23:59 
 
 ## Friday 11 December: prove the hard parts
 
-- [x] Allowance proof: approve a delegate, send notes as the delegate, a note over the cap is refused, sweep SOL, revoke (`core/` tests in LiteSVM pass; `scripts/devnet-allowance.ts` still to run on devnet from a laptop)
+- [x] Allowance proof: approve a delegate, send notes as the delegate, a note over the cap is refused, sweep SOL, revoke (`core/` tests in LiteSVM pass; `scripts/devnet-allowance.ts` passed on devnet 12 Dec, see [DEVNET-PROOF.md](DEVNET-PROOF.md))
 - [ ] Scaffold the app from the template (done 11 Dec); development build; connect and sign with the Fake Wallet on an emulator (needs the Android SDK)
 - [ ] Rate proxy deployed to Vercel with the CoinGecko key in its environment; `/api/rate` answers
 - [x] Celebrant mode: name the party, create the USDC account, show the party code (built and tested; not yet run on a phone)

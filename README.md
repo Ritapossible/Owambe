@@ -28,6 +28,10 @@ with test USDC. See [docs/PLAN.md](docs/PLAN.md).
    program); **End spraying** returns the fee SOL and deletes the phone key.
 6. **Then and now** on phone A shows the notes' naira when sprayed against today's CoinGecko rate.
 
+Already run on devnet, with every transaction linked: [docs/DEVNET-PROOF.md](docs/DEVNET-PROOF.md) (one
+guest approval, three notes confirmed in under a second each, the fourth refused at the cap, SOL swept back,
+allowance revoked).
+
 No phone to hand? `npm install && npm test` runs the whole pouch (approve, notes, cap, sweep, revoke)
 against the real SPL Token program in LiteSVM, and
 `curl https://owambe-proxy.vercel.app/api/rate` shows the live CoinGecko rate the app uses, with its age.
