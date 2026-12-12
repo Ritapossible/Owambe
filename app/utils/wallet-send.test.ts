@@ -92,7 +92,7 @@ describe('wallet errors', () => {
 
   it('has plain words for a declined request and a wallet that never opened', () => {
     expect(formatError(new FakeSeekerError('request-declined', 'x'))).toMatch(/Nothing was sent/)
-    expect(formatError(new FakeSeekerError('association-failed', 'x'))).toMatch(/Unlock your wallet/)
+    expect(formatError(new FakeSeekerError('association-failed', 'x'))).toMatch(/unlock it, come back to Owambe/)
   })
 
   it('keeps the wallet’s own words for other wallet problems', () => {

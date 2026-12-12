@@ -22,6 +22,7 @@ import { Client, SolanaCluster } from '@wallet-ui/react-native-kit'
 import { createContext, PropsWithChildren, useContext, useMemo } from 'react'
 import { createOwambeClient } from '@/components/solana-client'
 import { readSignedTransaction, signingMode } from '@/utils/wallet-send'
+import { connectWithFallback, mustSignOnly, usableChain } from '@/utils/wallet-connect'
 
 /**
  * How long the wallet app may take to open and answer the first handshake. The SDK's 30 seconds
@@ -68,7 +69,7 @@ export function SeekerWalletProvider({
     queryFn: async () => {
       await SeekerConnect.configure({ associationTimeoutMs: ASSOCIATION_TIMEOUT_MS, chain, identity })
       const restored = await SeekerConnect.restore()
-      return restored?.chain === chain ? restored : null
+      return usableChain(restored, chain) ? restored : null
     },
   })
   const client = useMemo(() => createOwambeClient(cluster, backupUrls), [backupUrls, cluster])
@@ -76,8 +77,13 @@ export function SeekerWalletProvider({
   const value = useMemo<SeekerWalletContextValue>(() => {
     const account = toAccount(authorization)
 
+    // Configured for the chain the wallet actually agreed to, so its stored token is reused, not refused.
     async function seeker() {
-      await SeekerConnect.configure({ associationTimeoutMs: ASSOCIATION_TIMEOUT_MS, chain, identity })
+      await SeekerConnect.configure({
+        associationTimeoutMs: ASSOCIATION_TIMEOUT_MS,
+        chain: authorization?.chain ?? chain,
+        identity,
+      })
       return SeekerConnect
     }
 
@@ -90,7 +96,7 @@ export function SeekerWalletProvider({
     async function refreshAuthorization() {
       const stored = await SeekerConnect.restore().catch(() => undefined)
       if (stored === undefined) return
-      await setAuthorization(stored?.chain === chain ? stored : null)
+      await setAuthorization(usableChain(stored, chain) ? stored : null)
     }
 
     function connected() {
@@ -104,7 +110,11 @@ export function SeekerWalletProvider({
       client,
       rpcUrl: client.rpcUrl,
       async connect() {
-        const next = await (await seeker()).connect()
+        const next = await connectWithFallback(
+          SeekerConnect,
+          { associationTimeoutMs: ASSOCIATION_TIMEOUT_MS, identity },
+          chain,
+        )
         await setAuthorization(next)
         return toAccount(next)!
       },
@@ -128,7 +138,9 @@ export function SeekerWalletProvider({
         // so the wallet only has to show one approval and answer.
         let signed: Uint8Array
         try {
-          if (signingMode(authorization?.capabilities) === 'sign-and-send') {
+          // A wallet connected on mainnet (see utils/wallet-connect.ts) would send to mainnet: sign only.
+          const mode = mustSignOnly(authorization, chain) ? 'sign' : signingMode(authorization?.capabilities)
+          if (mode === 'sign-and-send') {
             const [signature] = await (await seeker()).signAndSendTransactions([payload])
             return getBase58Decoder().decode(signature)
           }

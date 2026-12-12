@@ -1,0 +1,22 @@
+diff --git a/node_modules/@solana-mobile/seeker-connect-react-native/android/src/main/kotlin/com/solanamobile/seekerconnect/reactnative/SeekerConnectModule.kt b/node_modules/@solana-mobile/seeker-connect-react-native/android/src/main/kotlin/com/solanamobile/seekerconnect/reactnative/SeekerConnectModule.kt
+index ffca7c8..5167800 100644
+--- a/node_modules/@solana-mobile/seeker-connect-react-native/android/src/main/kotlin/com/solanamobile/seekerconnect/reactnative/SeekerConnectModule.kt
++++ b/node_modules/@solana-mobile/seeker-connect-react-native/android/src/main/kotlin/com/solanamobile/seekerconnect/reactnative/SeekerConnectModule.kt
+@@ -154,7 +154,7 @@ class SeekerConnectModule internal constructor(
+     ) {
+         val host = reactApplicationContext.currentActivity as? ComponentActivity
+             ?: return promise.reject(NO_ACTIVITY, "No foreground activity to launch the wallet from")
+-        host.runOnUiThread { attachDialogs(host) }
++        // Owambe: no SDK cards. They name the Seeker Wallet on every phone and Owambe shows its own messages.
+         call(promise) { client -> action(client, host) }
+     }
+ 
+@@ -183,7 +183,7 @@ class SeekerConnectModule internal constructor(
+             seekerConnectConfig(config),
+             MwaSeekerLink(context),
+             SharedPreferencesAuthorizationCache(context),
+-            dialogs,
++            com.solanamobile.seekerconnect.SeekerConnectPresenter.None,
+         )
+     }
+ }

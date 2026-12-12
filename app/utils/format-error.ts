@@ -53,8 +53,9 @@ export function isNetworkError(error: unknown): boolean {
  * talks to any Mobile Wallet Adapter wallet (Phantom, Solflare, Backpack, the Seeker wallet).
  */
 export const WALLET_MESSAGES: Record<string, string> = {
-  'association-failed': 'Your wallet didn’t open in time. Unlock your wallet app, then tap Try again.',
-  'authorization-declined': 'Your wallet didn’t connect. Tap Try again and approve the connection in your wallet.',
+  'association-failed':
+    'Your wallet didn’t answer. Open your wallet app and unlock it, come back to Owambe, then tap Try again.',
+  'authorization-declined': 'Your wallet said no to the connection. Tap Try again and approve it in your wallet.',
   cancelled: 'You cancelled. Nothing was sent.',
   'no-activity': 'Owambe couldn’t open your wallet. Keep Owambe on screen, then tap Try again.',
   'no-wallet-found': 'No Solana wallet found on this phone. Install Phantom or Solflare, then try again.',
