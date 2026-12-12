@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
-import { fetchNewSignatures, PageRequest, SignatureRow } from './feed-pages'
+import { fetchNewSignatures, NOT_YET, PageRequest, readInOrder, SignatureRow } from './feed-pages'
 
 /** A fake account history, newest first: sig249 … sig0, one per second from blockTime 1000. */
 function history(count: number) {
@@ -46,5 +46,34 @@ describe('fetchNewSignatures', () => {
     )
     await fetchNewSignatures(getPage, { limit: 10, maxPages: 4 })
     expect(getPage).toHaveBeenCalledTimes(4)
+  })
+})
+
+describe('readInOrder', () => {
+  const rows = (n: number): SignatureRow[] =>
+    Array.from({ length: n }, (_, i) => ({ signature: `sig${n - 1 - i}`, err: null }))
+
+  it('reads oldest first and reports the newest signature handled', async () => {
+    const seen: string[] = []
+    const result = await readInOrder(rows(3), async (r) => (seen.push(r.signature), r.signature))
+    expect(seen).toEqual(['sig0', 'sig1', 'sig2'])
+    expect(result).toEqual({ items: ['sig0', 'sig1', 'sig2'], newest: 'sig2' })
+  })
+
+  it('stops at a transaction RPC cannot serve yet, so that note is read again next poll', async () => {
+    const pending = new Set(['sig1'])
+    const read = async (r: SignatureRow) => (pending.has(r.signature) ? NOT_YET : r.signature)
+    const first = await readInOrder(rows(3), read)
+    expect(first).toEqual({ items: ['sig0'], newest: 'sig0' })
+
+    // Next poll: only signatures newer than sig0 come back, and sig1 is now served.
+    pending.clear()
+    const second = await readInOrder(rows(3).slice(0, 2), read)
+    expect(second).toEqual({ items: ['sig1', 'sig2'], newest: 'sig2' })
+  })
+
+  it('moves past rows that hold no note, and reports nothing handled when the oldest is not served', async () => {
+    expect(await readInOrder(rows(2), async () => null)).toEqual({ items: [], newest: 'sig1' })
+    expect(await readInOrder(rows(2), async () => NOT_YET)).toEqual({ items: [], newest: undefined })
   })
 })

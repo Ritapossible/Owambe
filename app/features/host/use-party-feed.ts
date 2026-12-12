@@ -3,7 +3,7 @@ import { Address, Signature } from '@solana/kit'
 import { priceNotes, readReceivedNote, ReceivedNote, summariseParty } from '@owambe/core'
 import { useSeekerWallet } from '@/components/seeker-wallet-provider'
 import { AppConfig } from '@/constants/app-config'
-import { fetchNewSignatures } from './feed-pages'
+import { fetchNewSignatures, NOT_YET, readInOrder } from './feed-pages'
 import { RpcTransaction, toFeedTransaction } from './feed-rpc'
 
 const POLL_MS = 3_000
@@ -49,11 +49,11 @@ export function usePartyFeed({
           { until: newest.current, sinceSec: since || undefined },
         )
         if (cancelled || sigs.length === 0) return
-        const found: ReceivedNote[] = []
-        // Oldest first, so the ticker reads in order.
-        for (const s of [...sigs].reverse()) {
-          if (s.err) continue
-          if (s.blockTime !== null && s.blockTime !== undefined && Number(s.blockTime) < since) continue
+        // Oldest first, so the ticker reads in order. A transaction RPC can't serve yet stops the
+        // pass there, and it is read again on the next poll rather than lost.
+        const { items: found, newest: done } = await readInOrder(sigs, async (s) => {
+          if (s.err) return null
+          if (s.blockTime !== null && s.blockTime !== undefined && Number(s.blockTime) < since) return null
           const tx = await client.rpc
             .getTransaction(s.signature, {
               commitment: 'confirmed',
@@ -61,15 +61,14 @@ export function usePartyFeed({
               maxSupportedTransactionVersion: 0,
             })
             .send()
-          if (!tx) continue
-          const note = readReceivedNote(toFeedTransaction(s.signature, tx as unknown as RpcTransaction), {
+          if (!tx) return NOT_YET
+          return readReceivedNote(toFeedTransaction(s.signature, tx as unknown as RpcTransaction), {
             celebrantAta: celebrantAta!,
             mint: AppConfig.usdcMint,
             partyId: partyId!,
           })
-          if (note) found.push(note)
-        }
-        newest.current = sigs[0]!.signature
+        })
+        if (done) newest.current = done
         if (!cancelled && found.length) setNotes((prev) => [...prev, ...found])
         setError(null)
       } catch (e) {

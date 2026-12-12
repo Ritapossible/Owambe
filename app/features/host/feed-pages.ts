@@ -35,3 +35,27 @@ export async function fetchNewSignatures<S extends string>(
   }
   return all
 }
+
+/** Returned by a reader when RPC lists a signature but can't return its transaction yet. */
+export const NOT_YET = Symbol('not yet')
+
+/**
+ * Reads new signatures oldest first and says how far it got. It stops at the first transaction RPC
+ * can't return yet (getSignaturesForAddress can list a signature a moment before getTransaction
+ * serves it), so that note and everything after it are read again on the next poll instead of
+ * being skipped for good. `newest` is the last signature fully handled, or undefined if none was.
+ */
+export async function readInOrder<S extends string, T>(
+  newestFirst: readonly SignatureRow<S>[],
+  read: (row: SignatureRow<S>) => Promise<T | null | typeof NOT_YET>,
+): Promise<{ items: T[]; newest: S | undefined }> {
+  const items: T[] = []
+  let newest: S | undefined
+  for (const row of [...newestFirst].reverse()) {
+    const result = await read(row)
+    if (result === NOT_YET) break
+    if (result !== null) items.push(result)
+    newest = row.signature
+  }
+  return { items, newest }
+}
