@@ -131,3 +131,35 @@ describe('signing on the phone', () => {
     expect(remainingFor(readPouch(tokenData(svm, guestAta)), phoneKey.address)).toBe(amount - note);
   });
 });
+
+describe('then and now', async () => {
+  const { thenAndNow } = await import('../src');
+  const note = (signature: string, rate: number, naira = 1000) => {
+    const amount = nairaToUsdcBaseUnits(naira, rate);
+    return { partyId: PARTY, noteNo: 1, naira, rate, signature, amount, nairaValue: naira, at: null };
+  };
+
+  it('compares the naira sprayed at the time with the same USDC at today’s rate', () => {
+    const notes = [note('a', 1400), note('b', 1450), note('c', 1500)];
+    const s = thenAndNow(notes, 1600)!;
+    expect(s.notes).toBe(3);
+    expect(s.nairaThen).toBeGreaterThanOrEqual(2997);
+    expect(s.nairaThen).toBeLessThanOrEqual(3000);
+    // 3000 naira at ~1450 is ~2.07 USDC; at 1600 that is ~3,310 naira.
+    expect(s.nairaNow).toBeGreaterThan(3290);
+    expect(s.change).toBe(s.nairaNow - s.nairaThen);
+    expect([s.rateLow, s.rateHigh, s.rateNow]).toEqual([1400, 1500, 1600]);
+  });
+
+  it('counts a note once and uses the celebrant’s rate when a memo rate strays', () => {
+    const padded = { ...note('d', 1450), rate: 3000 };
+    const s = thenAndNow([note('a', 1450), note('a', 1450), padded], 1450, 1450)!;
+    expect(s.notes).toBe(2);
+    expect(s.rateHigh).toBe(1450);
+  });
+
+  it('says nothing without notes or with a rate that isn’t believable', () => {
+    expect(thenAndNow([], 1450)).toBeNull();
+    expect(thenAndNow([note('a', 1450)], 50)).toBeNull();
+  });
+});

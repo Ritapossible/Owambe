@@ -155,3 +155,44 @@ export function summariseParty(notes: readonly ReceivedNote[]): PartyTotals {
   const sprayers = [...bySprayer.values()].sort((a, b) => (b.amount > a.amount ? 1 : b.amount < a.amount ? -1 : 0));
   return { notes: count, amount, naira, sprayers };
 }
+
+/**
+ * Then and now: what the guests sprayed in naira at the moment each note landed, against what the
+ * same USDC is worth at today's CoinGecko rate, and how far the naira moved across the party.
+ * USDC holds its dollar value, so when the naira weakens the celebrant's gift is worth more in naira.
+ */
+export type ThenAndNow = {
+  notes: number;
+  /** Naira at each note's own (checked) rate. */
+  nairaThen: number;
+  /** The same USDC at `rateNow`. */
+  nairaNow: number;
+  /** nairaNow − nairaThen. */
+  change: number;
+  /** Lowest and highest naira rate the notes were priced at. */
+  rateLow: number;
+  rateHigh: number;
+  rateNow: number;
+};
+
+export function thenAndNow(notes: readonly ReceivedNote[], rateNow: number, referenceRate?: number): ThenAndNow | null {
+  if (!isSaneNairaRate(rateNow)) return null;
+  const seen = new Set<string>();
+  let amount = 0n;
+  let nairaThen = 0;
+  let rateLow = Infinity;
+  let rateHigh = -Infinity;
+  for (const n of notes) {
+    if (seen.has(n.signature)) continue;
+    const rate = noteRate(n.rate, referenceRate);
+    if (rate === null) continue;
+    seen.add(n.signature);
+    amount += n.amount;
+    nairaThen += usdcBaseUnitsToNaira(n.amount, rate);
+    rateLow = Math.min(rateLow, rate);
+    rateHigh = Math.max(rateHigh, rate);
+  }
+  if (seen.size === 0) return null;
+  const nairaNow = usdcBaseUnitsToNaira(amount, rateNow);
+  return { notes: seen.size, nairaThen, nairaNow, change: nairaNow - nairaThen, rateLow, rateHigh, rateNow };
+}

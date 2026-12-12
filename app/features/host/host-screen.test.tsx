@@ -1,7 +1,8 @@
 import AsyncStorage from '@react-native-async-storage/async-storage'
 import { act, fireEvent, waitFor } from '@testing-library/react-native'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { parsePartyCode } from '@owambe/core'
+import { encodeNoteMemo, findUsdcAccount, nairaToUsdcBaseUnits, parsePartyCode } from '@owambe/core'
+import { AppConfig } from '@/constants/app-config'
 import { HostScreen } from '@/features/host/host-screen'
 import { createSeekerWalletMock, renderWithProviders, TEST_ADDRESS } from '@/test/test-utils'
 import { qrCode, secureStoreData } from '@/test/native-mocks'
@@ -84,5 +85,66 @@ describe('HostScreen', () => {
     })
     expect(await screen.findByTestId('party-total', {}, { timeout: 5_000 })).toBeTruthy()
     expect(wallet.current!.sendTransactions).toHaveBeenCalledTimes(2)
+  })
+
+  it('after the app is killed mid-party, reopens the same party without asking the wallet again', async () => {
+    await AsyncStorage.setItem(
+      'owambe.host.v1',
+      JSON.stringify({ v: 1, partyId: 'Ab3dEf7h', name: 'Tolu at 30', wallet: TEST_ADDRESS, startedAt: 1 }),
+    )
+    const screen = await renderWithProviders(<HostScreen />)
+    expect(await screen.findByTestId('party-total', {}, { timeout: 5_000 })).toBeTruthy()
+    expect(parsePartyCode(qrCode.value)).toMatchObject({ to: TEST_ADDRESS, partyId: 'Ab3dEf7h', name: 'Tolu at 30' })
+    expect(wallet.current!.sendTransactions).not.toHaveBeenCalled()
+    // The total is rebuilt by reading the celebrant's account history from the chain.
+    await waitFor(() =>
+      expect((wallet.current!.client.rpc as Record<string, unknown>).getSignaturesForAddress).toHaveBeenCalled(),
+    )
+  })
+
+  it('shows what the notes were worth in naira when sprayed and what they are worth at today’s rate', async () => {
+    const ata = await findUsdcAccount(TEST_ADDRESS, AppConfig.usdcMint)
+    const memo = encodeNoteMemo({ partyId: 'Ab3dEf7h', noteNo: 1, naira: 1000, rate: 1400, name: 'Ada' })
+    const sent = nairaToUsdcBaseUnits(1000, 1400)
+    Object.assign(wallet.current!.client.rpc, {
+      getSignaturesForAddress: vi.fn(() => ({ send: async () => [{ signature: 'sig1', blockTime: null, err: null }] })),
+      getTransaction: vi.fn(() => ({
+        send: async () => ({
+          blockTime: null,
+          meta: {
+            err: null,
+            logMessages: [`Program log: Memo (len 40): "${memo}"`],
+            preTokenBalances: [
+              { accountIndex: 1, mint: AppConfig.usdcMint, owner: 'Guest', uiTokenAmount: { amount: '5000000' } },
+              { accountIndex: 2, mint: AppConfig.usdcMint, owner: TEST_ADDRESS, uiTokenAmount: { amount: '0' } },
+            ],
+            postTokenBalances: [
+              {
+                accountIndex: 1,
+                mint: AppConfig.usdcMint,
+                owner: 'Guest',
+                uiTokenAmount: { amount: String(5_000_000n - sent) },
+              },
+              {
+                accountIndex: 2,
+                mint: AppConfig.usdcMint,
+                owner: TEST_ADDRESS,
+                uiTokenAmount: { amount: String(sent) },
+              },
+            ],
+          },
+          transaction: { message: { accountKeys: ['phoneKey', 'guestAta', ata] }, signatures: ['sig1'] },
+        }),
+      })),
+    })
+    await AsyncStorage.setItem(
+      'owambe.host.v1',
+      JSON.stringify({ v: 1, partyId: 'Ab3dEf7h', name: 'Tolu at 30', wallet: TEST_ADDRESS, startedAt: 1 }),
+    )
+    const screen = await renderWithProviders(<HostScreen />)
+    // Sprayed at 1,400 per USDC; the celebrant's live rate (from the mocked rate service) is 1,450.
+    expect(await screen.findByText('Then and now', {}, { timeout: 8_000 })).toBeTruthy()
+    expect(screen.getByText(/Up ₦3\d in naira since your notes landed/)).toBeTruthy()
+    expect(screen.getByText(/priced at ₦1,400 per USDC; it is ₦1,450 now/)).toBeTruthy()
   })
 })

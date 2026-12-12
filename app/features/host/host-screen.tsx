@@ -10,6 +10,7 @@ import {
   formatUsdc,
   newPartyId,
   partySetupInstructions,
+  thenAndNow,
 } from '@owambe/core'
 import { useSeekerWallet } from '@/components/seeker-wallet-provider'
 import {
@@ -69,6 +70,12 @@ export function HostScreen() {
     startedAt: party?.startedAt,
     referenceRate: rate.data?.ngnPerUsdc,
   })
+
+  // What the night's USDC was worth in naira as it landed, against today's CoinGecko rate.
+  const summary = useMemo(
+    () => (rate.data && !rate.data.stale ? thenAndNow(notes, rate.data.ngnPerUsdc, rate.data.ngnPerUsdc) : null),
+    [notes, rate.data],
+  )
 
   // A little buzz for every note that lands.
   const seen = useRef(0)
@@ -229,6 +236,8 @@ export function HostScreen() {
         {feedError ? <Notice tone="warn">Can’t reach Solana devnet. Retrying…</Notice> : null}
       </Card>
 
+      {summary ? <ThenAndNowCard summary={summary} /> : null}
+
       {session && notes.length === 0 ? (
         <Notice>Waiting for the first note. Each one shows up here and falls across the screen.</Notice>
       ) : null}
@@ -284,6 +293,32 @@ export function HostScreen() {
         </Card>
       )}
     </Screen>
+  )
+}
+
+/** Then and now: naira at the moment each note landed, against the same USDC at today's rate. */
+function ThenAndNowCard({ summary }: { summary: NonNullable<ReturnType<typeof thenAndNow>> }) {
+  const up = summary.change >= 0
+  const moved = summary.rateHigh > summary.rateLow
+  return (
+    <Card>
+      <Eyebrow>Then and now</Eyebrow>
+      <View style={theme.row}>
+        <Stat label="When it was sprayed" size="md" value={formatNaira(summary.nairaThen)} />
+        <Stat align="right" label="Worth now" size="md" testID="worth-now" value={formatNaira(summary.nairaNow)} />
+      </View>
+      <Text style={theme.body}>
+        {summary.change === 0
+          ? 'The naira hasn’t moved since your notes landed.'
+          : `${up ? 'Up' : 'Down'} ${formatNaira(Math.abs(summary.change))} in naira since your notes landed: USDC keeps its dollar value while the naira moves.`}
+      </Text>
+      <Text style={theme.muted}>
+        {moved
+          ? `Tonight’s notes were priced between ${formatNaira(summary.rateLow)} and ${formatNaira(summary.rateHigh)} per USDC; it is ${formatNaira(summary.rateNow)} now.`
+          : `Tonight’s notes were priced at ${formatNaira(summary.rateLow)} per USDC; it is ${formatNaira(summary.rateNow)} now.`}
+      </Text>
+      <RateLine />
+    </Card>
   )
 }
 
