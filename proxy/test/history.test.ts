@@ -43,6 +43,28 @@ describe('naira history', () => {
     expect((await res.json()).points).toHaveLength(10);
   });
 
+  it('tries the other CoinGecko host, then the keyless public API, when the key is refused', async () => {
+    const seen: string[] = [];
+    const f = vi.fn(async (url: string, init: { headers: Record<string, string> }) => {
+      seen.push(`${new URL(url).host} ${Object.keys(init.headers).find((h) => h.startsWith('x-cg')) ?? 'no key'}`);
+      return seen.length < 3 ? new Response('', { status: 400 }) : new Response(JSON.stringify(prices(5)));
+    });
+    const res = await createHistoryHandler({ apiKey: 'k', fetch: f as never })(new Request('https://x.test/api/history'));
+    expect(res.status).toBe(200);
+    expect(seen).toEqual([
+      'api.coingecko.com x-cg-demo-api-key',
+      'pro-api.coingecko.com x-cg-pro-api-key',
+      'api.coingecko.com no key',
+    ]);
+  });
+
+  it('does not retry elsewhere when CoinGecko is just busy', async () => {
+    const f = vi.fn(async () => new Response('', { status: 429 }));
+    const res = await createHistoryHandler({ apiKey: 'k', fetch: f as never })(new Request('https://x.test/api/history'));
+    expect(await res.json()).toMatchObject({ reason: 'CoinGecko answered 429' });
+    expect(f).toHaveBeenCalledTimes(1);
+  });
+
   it('says why in safe words when there is no chart to fall back on', async () => {
     const f = vi.fn(async () => new Response('', { status: 401 }));
     const res = await createHistoryHandler({ apiKey: 'secret-key', fetch: f as never })(new Request('https://x.test/api/history'));
