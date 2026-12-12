@@ -19,7 +19,7 @@ Submit by **Tuesday 15 December, 17:00 UTC (18:00 Lagos)**; hard deadline 23:59 
 
 - [x] Celebrant live total by polling the chain every 3 s, rebuilt on relaunch (no websocket; public devnet sockets drop)
 - [x] End party: sweep SOL, delete the key, offer Revoke
-- [ ] Crash recovery: kill the app mid-party and resume from the chain
+- [x] Crash recovery: kill the app mid-party and resume from the chain (guest and celebrant relaunch tests; not yet tried on a phone)
 - [ ] Full two-phone run on devnet
 
 ## Monday 14 December: make it look and read right
@@ -27,7 +27,7 @@ Submit by **Tuesday 15 December, 17:00 UTC (18:00 Lagos)**; hard deadline 23:59 
 - [x] Falling-note animation on the celebrant screen (skips old notes on relaunch, caps the shower at 14, off with reduced motion; not yet seen on a phone)
 - [ ] Empty and error states, CoinGecko credit beside every rate
 - [ ] Signed release APK, installed fresh on a clean emulator with the Fake Wallet
-- [ ] README: "How CoinGecko API is used", "How Solana Mobile is used", setup, `.env.example`, 3 screenshots, five-minute check for judges, what was built from 1 Dec
+- [ ] README: "How CoinGecko API is used", "How Solana Mobile is used", setup, `.env.example`, 3 screenshots, five-minute check for judges, what was built from 11 Dec
 - [ ] Record the video
 
 ## Tuesday 15 December: submit
@@ -47,7 +47,7 @@ Submit by **Tuesday 15 December, 17:00 UTC (18:00 Lagos)**; hard deadline 23:59 
 ## Cut order if time runs short
 
 1. Falling-note animation (keep the buzz and a counter)
-2. Celebrant "worth then and now" summary
+2. Celebrant "worth then and now" summary (built 12 Dec)
 3. Revoke inside the app (keep sweep and key deletion)
 4. Websocket (polling alone)
 5. Note sizes other than ₦1,000

@@ -17,7 +17,7 @@ Read `docs/PLAN.md` (schedule and scope), `docs/ARCHITECTURE.md` (how it fits) a
 - **CoinGecko attribution** ("Data by CoinGecko") wherever a CoinGecko number is shown.
 - **Flicks do nothing** until the celebrant's party code is scanned, while the spray button is not held,
   or when the next note would exceed the remaining allowance.
-- **Every note carries a unique memo** (`owambe:1:<partyId>:<noteNo>:<naira>:<rate>`), otherwise two
+- **Every note carries a unique memo** (`owambe:1:n:<partyId>:<noteNo>:<naira>:<rate>[:<name>]`, see `core/src/memo.ts`), otherwise two
   identical notes in one blockhash window are dropped as duplicates.
 - **Prices round down** to USDC base units (6 decimals). Never over-send.
 - **Memos go to SPL Memo v2** (`MemoSq4gqABAXKb96qnH8TysNcWxMyWCqXgDLGmfcHr`) via `memoIx()` in `core/src/tx.ts`.

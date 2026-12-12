@@ -13,6 +13,25 @@ celebrant receives USDC directly. There is no card, no app balance and no planne
 **Status:** in development for the Long Tail hackathon, Seeker Mobile Apps track. Runs on Solana **devnet**
 with test USDC. See [docs/PLAN.md](docs/PLAN.md).
 
+## For judges: check it in 5 minutes
+
+1. **Install** https://github.com/Ritapossible/Owambe/releases/latest/download/owambe.apk on an Android
+   phone (debug-signed, so Android may ask before installing).
+2. **Wallet on devnet:** Phantom with Testnet Mode on and **Solana Devnet** picked (or Solflare on
+   devnet). Fund it with a little devnet SOL (https://faucet.solana.com) and a few devnet USDC
+   (https://faucet.circle.com, Solana Devnet).
+3. **Celebrant** (phone A): open Owambe, **Start the party**, approve once. A party QR appears.
+4. **Guest** (phone B, or a second wallet): scan the code, fill a ₦3,000 pouch with ₦1,000 notes, approve
+   once. Hold the spray button and flick (or turn on tap mode). Each note lands on phone A within seconds,
+   falls down the screen, and the naira total climbs; **view** opens the transfer in Solana Explorer.
+5. **Watch the guards:** the fourth ₦1,000 note is refused (the pouch is the cap, enforced by the token
+   program); **End spraying** returns the fee SOL and deletes the phone key.
+6. **Then and now** on phone A shows the notes' naira when sprayed against today's CoinGecko rate.
+
+No phone to hand? `npm install && npm test` runs the whole pouch (approve, notes, cap, sweep, revoke)
+against the real SPL Token program in LiteSVM, and
+`curl https://owambe-proxy.vercel.app/api/rate` shows the live CoinGecko rate the app uses, with its age.
+
 ## How it works
 
 1. **Celebrant** opens Owambe, connects their wallet and taps *Start the party* (one approval that makes sure
@@ -48,6 +67,10 @@ says so if it would replace an approval you already gave, and refuses a naira ra
   celebrant's phone checks it: a memo rate more than 5% away from the celebrant's own live CoinGecko rate is
   ignored and the note is priced at the celebrant's rate, so nobody can pad the total or the leaderboard.
 - The pouch size, notes left and the celebrant's running total are all shown in naira from the same rate.
+- **Then and now:** the celebrant's screen compares the naira the notes were worth when they landed (each
+  at its own checked rate) with what the same USDC is worth at today's CoinGecko rate, and shows the range
+  of rates the night's notes were priced at. USDC keeps its dollar value while the naira moves, so this is
+  the gift's naira value protected, in one card.
 - The CoinGecko key never reaches the phone. A small Vercel function ([proxy/](proxy/)) holds it, calls
   CoinGecko, caches the answer for 30 seconds (a whole party stays far inside the Demo plan's 100 calls per
   minute), serves the last good rate for up to 10 minutes if CoinGecko is down, and tells the app how old
@@ -109,7 +132,8 @@ Using Phantom (or Solflare, Backpack) instead of the Seeker wallet:
   `/.well-known/assetlinks.json`, which links it to the app package `com.ritapossible.owambe` signed with the
   CI build's debug key. Whether a wallet shows Owambe as verified is the wallet's choice; release signing
   and a listing in the Solana dApp Store are the sure way.
-- The "Continue in your Seeker Wallet" card comes from the Seeker Connect SDK and shows on any phone.
+- The wallet sheet that opens on **Connect wallet** comes from the Seeker Connect SDK and shows on any phone.
+  The button itself is drawn by Owambe: the SDK's Compose button crashes the new React Native renderer.
 
 Test money: devnet USDC from [Circle's faucet](https://faucet.circle.com) (mint
 `4zMMC9srt5Ri5X14GAgXhaHii3GnPAEERYPJgZJDncDU`) and a little devnet SOL for fees.
