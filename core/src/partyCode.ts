@@ -20,10 +20,14 @@ export function encodePartyCode(code: PartyCode): string {
   return `${SCHEME}?${q.toString()}`;
 }
 
-/** Returns null for anything that isn't a valid Owambe party code. */
+/**
+ * Reads a party code from a QR scan, or from a shared message pasted whole ("Spray me at … owambe:1?…"):
+ * the code is the first run of text that starts with the scheme. Null for anything else.
+ */
 export function parsePartyCode(text: string): PartyCode | null {
-  const trimmed = text.trim();
-  if (!trimmed.startsWith(`${SCHEME}?`)) return null;
+  const start = text.indexOf(`${SCHEME}?`);
+  if (start < 0) return null;
+  const trimmed = text.slice(start).split(/\s/)[0]!;
   const q = new URLSearchParams(trimmed.slice(SCHEME.length + 1));
   const to = q.get('to') ?? '';
   const partyId = q.get('party') ?? '';

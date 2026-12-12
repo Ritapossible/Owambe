@@ -1,3 +1,4 @@
+import { Share } from 'react-native'
 import AsyncStorage from '@react-native-async-storage/async-storage'
 import { act, fireEvent, waitFor } from '@testing-library/react-native'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -53,6 +54,21 @@ describe('HostScreen', () => {
     expect(code!.partyId).toMatch(/^[1-9A-HJ-NP-Za-km-z]{8}$/)
     // The guest's pouch opens the celebrant's USDC account, so starting never opens the wallet.
     expect(wallet.current!.sendTransactions).not.toHaveBeenCalled()
+  })
+
+  it('shares a message that a guest can paste whole to join', async () => {
+    const share = vi.spyOn(Share, 'share').mockResolvedValue({ action: 'sharedAction', activityType: undefined })
+    const screen = await renderWithProviders(<HostScreen />)
+    await fireEvent.changeText(await screen.findByLabelText('Name to show guests'), 'Tolu at 30')
+    await act(async () => {
+      await fireEvent.press(screen.getByTestId('start-party'))
+    })
+    await act(async () => {
+      await fireEvent.press(await screen.findByTestId('share-code', {}, { timeout: 5_000 }))
+    })
+    const { message } = share.mock.calls[0]![0] as { message: string }
+    expect(message).toMatch(/^Spray me at Tolu at 30 on Owambe!/)
+    expect(parsePartyCode(message)).toMatchObject({ to: TEST_ADDRESS, name: 'Tolu at 30' })
   })
 
   it('asks to connect before starting when no wallet is connected', async () => {

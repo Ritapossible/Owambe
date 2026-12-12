@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { Alert, Linking, Pressable, Text, TextInput, View, ViewStyle } from 'react-native'
+import { Alert, Linking, Pressable, Share, Text, TextInput, View, ViewStyle } from 'react-native'
 import * as Haptics from 'expo-haptics'
 import QRCode from 'react-native-qrcode-svg'
 import { Address } from '@solana/kit'
@@ -206,6 +206,15 @@ export function HostScreen() {
             <Text style={[theme.muted, { color: colors.inkMuted }]}>Guests scan this in Owambe to spray you</Text>
           </View>
         </Card>
+      ) : null}
+      {session ? (
+        <Button
+          icon="send"
+          kind="quiet"
+          onPress={() => void Share.share({ message: shareMessage(party.name, code) }).catch(() => undefined)}
+          testID="share-code"
+          title="Share party code"
+        />
       ) : (
         <Notice tone="success">The party is over. Everything you received is in your wallet.</Notice>
       )}
@@ -319,6 +328,14 @@ function ThenAndNowCard({ summary }: { summary: NonNullable<ReturnType<typeof th
 function dollars(amount: bigint, rate: Rate | undefined): string {
   if (!rate?.usdPerUsdc || amount <= 0n) return ''
   return ` (about $${((Number(amount) / 1e6) * rate.usdPerUsdc).toFixed(2)})`
+}
+
+/** What the celebrant sends on WhatsApp and the like. Guests paste the whole message into Owambe. */
+export function shareMessage(name: string | undefined, code: string): string {
+  return [
+    `Spray me${name ? ` at ${name}` : ''} on Owambe! Open Owambe, tap “I’m a guest: spray”, and paste this whole message into the party code box:`,
+    code,
+  ].join('\n')
 }
 
 function Steps() {
