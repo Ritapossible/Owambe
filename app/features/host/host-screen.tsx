@@ -2,16 +2,8 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { Alert, Linking, Pressable, Text, TextInput, View, ViewStyle } from 'react-native'
 import * as Haptics from 'expo-haptics'
 import QRCode from 'react-native-qrcode-svg'
-import { Address, createNoopSigner } from '@solana/kit'
-import {
-  encodePartyCode,
-  findUsdcAccount,
-  formatNaira,
-  formatUsdc,
-  newPartyId,
-  partySetupInstructions,
-  thenAndNow,
-} from '@owambe/core'
+import { Address } from '@solana/kit'
+import { encodePartyCode, findUsdcAccount, formatNaira, formatUsdc, newPartyId, thenAndNow } from '@owambe/core'
 import { useSeekerWallet } from '@/components/seeker-wallet-provider'
 import {
   Badge,
@@ -31,7 +23,6 @@ import {
 import { AccountFeatureConnect } from '@/features/account/account-feature-connect'
 import { RateLine } from '@/features/rate/rate-line'
 import { deleteHostSession, HostSession, loadHostSession, saveHostSession } from '@/features/party/storage'
-import { sendAndConfirmWithWallet } from '@/features/guest/pouch-actions'
 import { AppConfig } from '@/constants/app-config'
 import { colors, placeholderColor, radius, space, theme } from '@/constants/app-styles'
 import { useRate, useRateHistory } from '@/features/rate/use-rate'
@@ -42,7 +33,7 @@ import { FallingNotes } from './falling-notes'
 import { usePartyFeed } from './use-party-feed'
 
 export function HostScreen() {
-  const { account, client, sendTransactions } = useSeekerWallet()
+  const { account, client } = useSeekerWallet()
   const [session, setSession] = useState<HostSession | null | undefined>(undefined)
   const [ended, setEnded] = useState<HostSession | null>(null)
   const [name, setName] = useState('')
@@ -96,18 +87,9 @@ export function HostScreen() {
     setBusy(true)
     setError(null)
     try {
+      // No wallet approval: the first guest's pouch opens this wallet's USDC account (an idempotent
+      // create in the same transaction), so the celebrant only needs to be connected.
       const partyId = newPartyId()
-      const ata = await findUsdcAccount(account.address, AppConfig.usdcMint)
-      await sendAndConfirmWithWallet(
-        client.rpc,
-        sendTransactions,
-        partySetupInstructions({
-          celebrant: createNoopSigner(account.address),
-          celebrantAta: ata,
-          mint: AppConfig.usdcMint,
-          partyId,
-        }),
-      )
       const next: HostSession = {
         v: 1,
         partyId,
@@ -182,7 +164,7 @@ export function HostScreen() {
               title={error ? 'Try again' : 'Start the party'}
             />
             <Text style={[theme.muted, { textAlign: 'center' }]}>
-              One wallet approval. It makes sure your wallet can receive USDC.
+              No approval needed. The first guest’s pouch opens your USDC account.
             </Text>
           </>
         ) : (

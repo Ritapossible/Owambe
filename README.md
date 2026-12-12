@@ -20,7 +20,8 @@ with test USDC. See [docs/PLAN.md](docs/PLAN.md).
 2. **Wallet on devnet:** Phantom with Testnet Mode on and **Solana Devnet** picked (or Solflare on
    devnet). Fund it with a little devnet SOL (https://faucet.solana.com) and a few devnet USDC
    (https://faucet.circle.com, Solana Devnet).
-3. **Celebrant** (phone A): open Owambe, **Start the party**, approve once. A party QR appears.
+3. **Celebrant** (phone A): open Owambe, connect a wallet, **Start the party** (no approval needed: the first
+   guest's pouch opens the celebrant's USDC account). A party QR appears.
 4. **Guest** (phone B, or a second wallet): scan the code, fill a ₦3,000 pouch with ₦1,000 notes, approve
    once. Hold the spray button and flick (or turn on tap mode). Each note lands on phone A within seconds,
    falls down the screen, and the naira total climbs; **view** opens the transfer in Solana Explorer.
@@ -161,7 +162,9 @@ Using Phantom (or Solflare, Backpack) instead of the Seeker wallet:
 - Phantom doesn't always honour the token it handed out at connect. Seeker Connect then reports
   "declined" though nobody tapped anything, so Owambe sends that request once more, which authorizes
   afresh and goes through. A request the wallet lost while being unlocked is also sent once more. Owambe
-  asks the wallet only to sign, and sends every transaction to devnet itself. See
+  asks the wallet only to sign, and sends every transaction to devnet itself. Each wallet transaction
+  carries its own compute limit and price, so the wallet has no fee to estimate (Phantom's devnet fee
+  estimate often fails with "Couldn't fetch network fee"). See
   [app/utils/wallet-connect.ts](app/utils/wallet-connect.ts).
 - The connect button is drawn by Owambe (the SDK's Compose button crashes the new React Native renderer),
   and the SDK's own pop-up cards are switched off with a one-line patch

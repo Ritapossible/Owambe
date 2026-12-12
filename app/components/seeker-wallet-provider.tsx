@@ -23,6 +23,7 @@ import { createContext, PropsWithChildren, useContext, useMemo } from 'react'
 import { createOwambeClient } from '@/components/solana-client'
 import { readSignedTransaction, signingMode } from '@/utils/wallet-send'
 import { withWalletRetry } from '@/utils/wallet-connect'
+import { walletFeeInstructions } from '@owambe/core'
 
 /**
  * How long the wallet app may take to open and answer the first handshake. The SDK's 30 seconds
@@ -135,7 +136,7 @@ export function SeekerWalletProvider({
           createTransactionMessage({ version: 0 }),
           (message) => setTransactionMessageFeePayer(address, message),
           (message) => setTransactionMessageLifetimeUsingBlockhash(latestBlockhash, message),
-          (message) => appendTransactionMessageInstructions(instructions, message),
+          (message) => appendTransactionMessageInstructions([...walletFeeInstructions(), ...instructions], message),
           compileTransaction,
         )
         const payload = new Uint8Array(getTransactionEncoder().encode(transaction))

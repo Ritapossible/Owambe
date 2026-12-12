@@ -12,7 +12,10 @@ import {
   remainingFor,
   revokeInstructions,
   sweepInstructions,
+  walletFeeInstructions,
+  WALLET_COMPUTE_UNITS,
 } from '../src';
+import { getCreateAssociatedTokenIdempotentInstruction } from '@solana-program/token';
 import { mustSend, send, setup, tokenData } from './svm';
 
 const RATE = 1450; // naira per USDC, fixed for the test
@@ -77,6 +80,24 @@ describe('the pouch on the real SPL Token program (LiteSVM)', () => {
     state = readPouch(tokenData(svm, guestAta));
     expect(state.delegate).toBeNull();
     expect(state.delegatedAmount).toBe(0n);
+  });
+
+  it('the first pouch opens the celebrant’s USDC account, with Owambe’s own fee settings, well inside the limit', async () => {
+    const { svm, mint, guest, celebrant, guestAta } = await setup();
+    const celebrantAta = await findUsdcAccount(celebrant.address, mint);
+    const phoneKey = await generateKeyPairSigner();
+    // Exactly what a guest's wallet signs (app/features/guest/pouch-actions.ts plus the wallet provider's
+    // fee settings), with no setup transaction from the celebrant first.
+    const ixs = [
+      ...walletFeeInstructions(),
+      getCreateAssociatedTokenIdempotentInstruction({ payer: guest, ata: celebrantAta, owner: celebrant.address, mint }),
+      ...armPouchInstructions({ guest, guestAta, mint, phoneKey: phoneKey.address, amount: 2_000_000n, feeLamports: DEFAULT_FEE_FUND_LAMPORTS, partyId: PARTY }),
+    ];
+    const meta = await mustSend(svm, guest, ixs);
+    expect(meta.computeUnitsConsumed()).toBeLessThan(BigInt(WALLET_COMPUTE_UNITS) / 2n);
+    expect(svm.getAccount(celebrantAta)).toBeTruthy();
+    // A second guest's pouch: the account already exists and the create is a no-op.
+    await mustSend(svm, guest, ixs);
   });
 
   it('a different key cannot spend the allowance', async () => {

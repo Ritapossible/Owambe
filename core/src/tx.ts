@@ -1,4 +1,5 @@
 import type { Address, Instruction, TransactionSigner } from '@solana/kit';
+import { address } from '@solana/kit';
 import { getAddMemoInstruction } from '@solana-program/memo';
 import { getTransferSolInstruction } from '@solana-program/system';
 import {
@@ -107,4 +108,28 @@ export function sweepInstructions(p: { phoneKey: TransactionSigner; guest: Addre
 /** Guest: clear the allowance on chain. Needs the wallet's signature. */
 export function revokeInstructions(p: { guest: TransactionSigner; guestAta: Address }): Instruction[] {
   return [getRevokeInstruction({ source: p.guestAta, owner: p.guest })];
+}
+
+/**
+ * Compute limit and price for every transaction a wallet signs, so the wallet has nothing to estimate.
+ * Phantom's devnet fee estimate often fails ("Couldn't fetch network fee"), and the request can then
+ * end without an answer. The limit covers the largest wallet transaction (a pouch: open the
+ * celebrant's USDC account, approve, send SOL, memo) with room to spare; the price makes the
+ * priority fee WALLET_COMPUTE_UNITS × WALLET_MICRO_LAMPORTS_PER_UNIT / 1e6 = 1,000 lamports.
+ */
+export const COMPUTE_BUDGET_PROGRAM = address('ComputeBudget111111111111111111111111111111');
+export const WALLET_COMPUTE_UNITS = 100_000;
+export const WALLET_MICRO_LAMPORTS_PER_UNIT = 10_000n;
+
+export function walletFeeInstructions(): Instruction[] {
+  const limit = new Uint8Array(5);
+  limit[0] = 2; // SetComputeUnitLimit(u32)
+  new DataView(limit.buffer).setUint32(1, WALLET_COMPUTE_UNITS, true);
+  const price = new Uint8Array(9);
+  price[0] = 3; // SetComputeUnitPrice(u64 micro-lamports)
+  new DataView(price.buffer).setBigUint64(1, WALLET_MICRO_LAMPORTS_PER_UNIT, true);
+  return [
+    { programAddress: COMPUTE_BUDGET_PROGRAM, data: limit },
+    { programAddress: COMPUTE_BUDGET_PROGRAM, data: price },
+  ];
 }

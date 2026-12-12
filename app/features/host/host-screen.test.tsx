@@ -40,23 +40,19 @@ describe('HostScreen', () => {
   })
   afterEach(() => vi.unstubAllGlobals())
 
-  it('starts a party with one wallet approval and shows a party code for this wallet', async () => {
+  it('starts a party with no wallet approval and shows a party code for this wallet', async () => {
     const screen = await renderWithProviders(<HostScreen />)
     await fireEvent.changeText(await screen.findByLabelText('Name to show guests'), 'Tolu at 30')
     await act(async () => {
       await fireEvent.press(screen.getByTestId('start-party'))
     })
 
-    // The press awaits the account lookup first; on a busy test machine that can outlast act().
-    await waitFor(() => expect(wallet.current!.sendTransactions).toHaveBeenCalledOnce(), { timeout: 5_000 })
-    const [instructions] = wallet.current!.sendTransactions.mock.calls[0]
-    const memo = new TextDecoder().decode(instructions.at(-1)!.data)
-    expect(memo).toMatch(/^owambe:1:party:[1-9A-HJ-NP-Za-km-z]{8}$/)
-
-    expect(await screen.findByTestId('party-total')).toBeTruthy()
+    expect(await screen.findByTestId('party-total', {}, { timeout: 5_000 })).toBeTruthy()
     const code = parsePartyCode(qrCode.value)
     expect(code).toMatchObject({ to: TEST_ADDRESS, name: 'Tolu at 30' })
-    expect(memo.endsWith(code!.partyId)).toBe(true)
+    expect(code!.partyId).toMatch(/^[1-9A-HJ-NP-Za-km-z]{8}$/)
+    // The guest's pouch opens the celebrant's USDC account, so starting never opens the wallet.
+    expect(wallet.current!.sendTransactions).not.toHaveBeenCalled()
   })
 
   it('asks to connect before starting when no wallet is connected', async () => {
@@ -64,27 +60,6 @@ describe('HostScreen', () => {
     const screen = await renderWithProviders(<HostScreen />)
     expect(await screen.findByTestId('connect-with-seeker')).toBeTruthy()
     expect(screen.queryByTestId('start-party')).toBeNull()
-  })
-
-  it('explains an ended wallet session and offers Try again, which starts the party', async () => {
-    const ended = Object.assign(new Error('The wallet session ended'), {
-      code: 'session-closed',
-      name: 'SeekerConnectError',
-    })
-    wallet.current!.sendTransactions.mockRejectedValueOnce(ended)
-    const screen = await renderWithProviders(<HostScreen />)
-    await act(async () => {
-      await fireEvent.press(await screen.findByTestId('start-party'))
-    })
-
-    expect(await screen.findByText(/closed the connection before it finished/, {}, { timeout: 5_000 })).toBeTruthy()
-    expect(screen.getByText('Try again')).toBeTruthy()
-
-    await act(async () => {
-      await fireEvent.press(screen.getByTestId('start-party'))
-    })
-    expect(await screen.findByTestId('party-total', {}, { timeout: 5_000 })).toBeTruthy()
-    expect(wallet.current!.sendTransactions).toHaveBeenCalledTimes(2)
   })
 
   it('after the app is killed mid-party, reopens the same party without asking the wallet again', async () => {
