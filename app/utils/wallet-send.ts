@@ -7,14 +7,14 @@ export const SIGN_TRANSACTIONS_FEATURE = 'solana:signTransactions'
 /**
  * How to get a transaction onto the chain with this wallet.
  *
- * `sign`: the wallet only signs, and Owambe sends it through its own devnet addresses (with their
- * backups). That keeps the wallet session short and doesn't depend on which network the wallet
- * itself is set to (Phantom's Testnet Mode can point at devnet or testnet).
- * `sign-and-send`: the wallet signs and sends, for wallets that can't sign alone.
+ * `sign` (the default): the wallet only signs, and Owambe sends it to devnet itself (with backups). The
+ * wallet's own network setting then can't decide where it lands (Phantom's Testnet Mode can point at
+ * devnet or testnet), and the wallet session stays short.
+ * `sign-and-send`: only for a wallet that says it can't sign alone but can sign and send.
  */
 export function signingMode(capabilities: SeekerWalletCapabilities | undefined): 'sign' | 'sign-and-send' {
-  if (!capabilities) return 'sign-and-send'
-  if (capabilities.features?.includes(SIGN_TRANSACTIONS_FEATURE)) return 'sign'
+  if (!capabilities?.features?.length) return 'sign'
+  if (capabilities.features.includes(SIGN_TRANSACTIONS_FEATURE)) return 'sign'
   return capabilities.supportsSignAndSendTransactions ? 'sign-and-send' : 'sign'
 }
 

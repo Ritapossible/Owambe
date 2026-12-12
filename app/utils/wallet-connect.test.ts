@@ -1,71 +1,54 @@
 import { describe, expect, it, vi } from 'vitest'
-import type { StoredAuthorization } from '@solana-mobile/seeker-connect-react-native'
-import { connectWithFallback, FALLBACK_WALLET_CHAIN, mustSignOnly, usableChain } from './wallet-connect'
+import { withWalletRetry } from './wallet-connect'
 
-const DEVNET = 'solana:devnet'
-const base = { associationTimeoutMs: 60_000, identity: { name: 'Owambe', uri: 'https://owambe.test' } }
 const fail = (code: string) => Object.assign(new Error(code), { name: 'SeekerConnectError', code })
-const auth = (chain: string) =>
-  ({ chain, accounts: [{ address: 'A' }], authToken: 't' }) as unknown as StoredAuthorization
 
-/** A fake SDK: each connect() answers with the next outcome; records the chain it was configured for. */
-function sdk(...outcomes: (string | 'ok')[]) {
-  let chain = ''
-  const asked: string[] = []
-  return {
-    asked,
-    configure: vi.fn(async (c: { chain?: string }) => void (chain = c.chain!)),
-    connect: vi.fn(async () => {
-      asked.push(chain)
-      const next = outcomes.shift()
-      if (next === undefined || next === 'ok') return auth(chain)
-      throw fail(next)
-    }),
-  }
+/** A wallet request that answers with each outcome in turn. */
+function request(...outcomes: string[]) {
+  return vi.fn(async () => {
+    const next = outcomes.shift()
+    if (next && next !== 'ok') throw fail(next)
+    return 'signed'
+  })
 }
 
-describe('connecting a wallet', () => {
-  it('connects on devnet when the wallet accepts devnet', async () => {
-    const s = sdk('ok')
-    expect((await connectWithFallback(s, base, DEVNET)).chain).toBe(DEVNET)
-    expect(s.asked).toEqual([DEVNET])
+describe('asking the wallet', () => {
+  it('sends a request again when Phantom refuses its own stored token (it then authorizes afresh)', async () => {
+    const r = request('authorization-declined', 'ok')
+    await expect(withWalletRetry(true, r)).resolves.toBe('signed')
+    expect(r).toHaveBeenCalledTimes(2)
   })
 
-  it('asks for mainnet, to sign only, when the wallet turns devnet down (Phantom not in devnet mode)', async () => {
-    const s = sdk('authorization-declined', 'ok')
-    const next = await connectWithFallback(s, base, DEVNET)
-    expect(s.asked).toEqual([DEVNET, FALLBACK_WALLET_CHAIN])
-    expect(mustSignOnly(next, DEVNET)).toBe(true)
-    expect(usableChain(next, DEVNET)).toBe(true)
+  it('takes a decline without a stored token as a real no, and asks only once', async () => {
+    const r = request('authorization-declined', 'ok')
+    await expect(withWalletRetry(false, r)).rejects.toMatchObject({ code: 'authorization-declined' })
+    expect(r).toHaveBeenCalledTimes(1)
+  })
+
+  it('declines twice in a row: passed on, not asked a third time', async () => {
+    const r = request('authorization-declined', 'authorization-declined', 'ok')
+    await expect(withWalletRetry(true, r)).rejects.toMatchObject({ code: 'authorization-declined' })
+    expect(r).toHaveBeenCalledTimes(2)
   })
 
   it('sends the request once more when the wallet lost it while being unlocked', async () => {
-    const s = sdk('association-failed', 'ok')
-    expect((await connectWithFallback(s, base, DEVNET)).chain).toBe(DEVNET)
-    expect(s.asked).toEqual([DEVNET, DEVNET])
+    const r = request('association-failed', 'ok')
+    await expect(withWalletRetry(false, r)).resolves.toBe('signed')
+    const twice = request('association-failed', 'association-failed')
+    await expect(withWalletRetry(false, twice)).rejects.toMatchObject({ code: 'association-failed' })
+    expect(twice).toHaveBeenCalledTimes(2)
   })
 
-  it('handles both: lost while unlocking, then devnet turned down', async () => {
-    const s = sdk('association-failed', 'authorization-declined', 'ok')
-    expect((await connectWithFallback(s, base, DEVNET)).chain).toBe(FALLBACK_WALLET_CHAIN)
+  it('handles a lost request and a refused token in the same tap', async () => {
+    const r = request('association-failed', 'authorization-declined', 'ok')
+    await expect(withWalletRetry(true, r)).resolves.toBe('signed')
   })
 
-  it('passes on a real no, a cancel, a missing wallet, or a wallet that never answers', async () => {
-    await expect(
-      connectWithFallback(sdk('authorization-declined', 'authorization-declined'), base, DEVNET),
-    ).rejects.toMatchObject({ code: 'authorization-declined' })
-    await expect(connectWithFallback(sdk('cancelled'), base, DEVNET)).rejects.toMatchObject({ code: 'cancelled' })
-    await expect(connectWithFallback(sdk('no-wallet-found'), base, DEVNET)).rejects.toMatchObject({
-      code: 'no-wallet-found',
-    })
-    const s = sdk('association-failed', 'association-failed')
-    await expect(connectWithFallback(s, base, DEVNET)).rejects.toMatchObject({ code: 'association-failed' })
-    expect(s.connect).toHaveBeenCalledTimes(2)
-  })
-
-  it('keeps a devnet connection able to send itself, and ignores one on any other chain', () => {
-    expect(mustSignOnly(auth(DEVNET), DEVNET)).toBe(false)
-    expect(usableChain(auth('solana:testnet'), DEVNET)).toBe(false)
-    expect(usableChain(null, DEVNET)).toBe(false)
+  it('never repeats a cancel, a declined signature or a missing wallet', async () => {
+    for (const c of ['cancelled', 'request-declined', 'no-wallet-found']) {
+      const r = request(c, 'ok')
+      await expect(withWalletRetry(true, r)).rejects.toMatchObject({ code: c })
+      expect(r).toHaveBeenCalledTimes(1)
+    }
   })
 })

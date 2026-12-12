@@ -1,65 +1,38 @@
-import type { SeekerConnectConfig, StoredAuthorization } from '@solana-mobile/seeker-connect-react-native'
-
 /**
- * The chain Owambe falls back to asking the wallet for. Phantom (and some other wallets) turn down a
- * Mobile Wallet Adapter request for `solana:devnet` unless the wallet itself is switched to devnet,
- * and Seeker Connect reports that as "authorization declined" even though nobody tapped anything.
- * Every wallet accepts mainnet, and Owambe only needs the wallet to sign: it builds each transaction
- * with a devnet blockhash and sends it to devnet itself, so a transaction signed this way can only
- * ever land on devnet (mainnet has never seen that blockhash and refuses it).
+ * Getting a wallet answer despite the two ways Phantom fails a request it would happily approve.
+ *
+ * - `authorization-declined` on a request made with a stored token: Phantom doesn't always honour
+ *   the token it handed out earlier. Seeker Connect then forgets the token and reports "declined",
+ *   though nobody tapped anything: the same request, sent again, authorizes from scratch and goes
+ *   through. So a request that had a token is sent once more. Without a token, a decline is real.
+ * - `association-failed`: the wallet opened locked and lost the request while it was being unlocked.
+ *   It is unlocked now, so the request is sent once more.
+ *
+ * Owambe only ever asks for `solana:devnet`. Phantom must be in Testnet Mode with Solana Devnet picked:
+ * it turns down every other network while in Testnet Mode, so there is nothing to fall back to.
  */
-export const FALLBACK_WALLET_CHAIN = 'solana:mainnet'
-
-type Sdk = {
-  configure: (config: SeekerConnectConfig) => Promise<void>
-  connect: () => Promise<StoredAuthorization>
-}
 
 function code(error: unknown): string | undefined {
   return error && typeof error === 'object' && 'code' in error ? String((error as { code: unknown }).code) : undefined
 }
 
-/**
- * Connects, working round the two ways a wallet that would happily connect still fails:
- * - `association-failed`: the wallet opened locked and lost the request while it was being unlocked.
- *   It is unlocked now, so the same request is sent once more.
- * - `authorization-declined` for devnet: the wallet isn't set to devnet. Asked again for mainnet,
- *   signing only (see FALLBACK_WALLET_CHAIN).
- * Anything else (cancelled, no wallet installed, a real "no" on the second ask) is passed on.
- */
-export async function connectWithFallback(
-  sdk: Sdk,
-  base: Omit<SeekerConnectConfig, 'chain'>,
-  chain: string,
-): Promise<StoredAuthorization> {
-  const chains = chain === FALLBACK_WALLET_CHAIN ? [chain] : [chain, FALLBACK_WALLET_CHAIN]
-  for (let i = 0; ; i++) {
-    const current = chains[i]!
-    await sdk.configure({ ...base, chain: current })
+export async function withWalletRetry<T>(hadToken: boolean, request: () => Promise<T>): Promise<T> {
+  let staleTokenRetried = !hadToken
+  let associationRetried = false
+  for (;;) {
     try {
-      return await connectRetryingAssociation(sdk)
+      return await request()
     } catch (error) {
-      if (code(error) === 'authorization-declined' && i < chains.length - 1) continue
+      const c = code(error)
+      if (c === 'authorization-declined' && !staleTokenRetried) {
+        staleTokenRetried = true
+        continue
+      }
+      if (c === 'association-failed' && !associationRetried) {
+        associationRetried = true
+        continue
+      }
       throw error
     }
   }
-}
-
-async function connectRetryingAssociation(sdk: Sdk): Promise<StoredAuthorization> {
-  try {
-    return await sdk.connect()
-  } catch (error) {
-    if (code(error) !== 'association-failed') throw error
-    return sdk.connect()
-  }
-}
-
-/** True when the wallet was connected on another chain than Owambe's, so it may only sign. */
-export function mustSignOnly(authorization: StoredAuthorization | null | undefined, chain: string): boolean {
-  return !!authorization && authorization.chain !== chain
-}
-
-/** The chains a stored connection may be on and still be used. */
-export function usableChain(authorization: StoredAuthorization | null | undefined, chain: string): boolean {
-  return !!authorization && (authorization.chain === chain || authorization.chain === FALLBACK_WALLET_CHAIN)
 }

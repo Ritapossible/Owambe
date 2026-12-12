@@ -22,7 +22,7 @@ import { Client, SolanaCluster } from '@wallet-ui/react-native-kit'
 import { createContext, PropsWithChildren, useContext, useMemo } from 'react'
 import { createOwambeClient } from '@/components/solana-client'
 import { readSignedTransaction, signingMode } from '@/utils/wallet-send'
-import { connectWithFallback, mustSignOnly, usableChain } from '@/utils/wallet-connect'
+import { withWalletRetry } from '@/utils/wallet-connect'
 
 /**
  * How long the wallet app may take to open and answer the first handshake. The SDK's 30 seconds
@@ -67,9 +67,9 @@ export function SeekerWalletProvider({
   const { data: authorization } = useQuery({
     queryKey,
     queryFn: async () => {
-      await SeekerConnect.configure({ associationTimeoutMs: ASSOCIATION_TIMEOUT_MS, chain, identity })
+      await configureOnce({ associationTimeoutMs: ASSOCIATION_TIMEOUT_MS, chain, identity })
       const restored = await SeekerConnect.restore()
-      return usableChain(restored, chain) ? restored : null
+      return restored?.chain === chain ? restored : null
     },
   })
   const client = useMemo(() => createOwambeClient(cluster, backupUrls), [backupUrls, cluster])
@@ -77,14 +77,23 @@ export function SeekerWalletProvider({
   const value = useMemo<SeekerWalletContextValue>(() => {
     const account = toAccount(authorization)
 
-    // Configured for the chain the wallet actually agreed to, so its stored token is reused, not refused.
     async function seeker() {
-      await SeekerConnect.configure({
-        associationTimeoutMs: ASSOCIATION_TIMEOUT_MS,
-        chain: authorization?.chain ?? chain,
-        identity,
-      })
+      await configureOnce({ associationTimeoutMs: ASSOCIATION_TIMEOUT_MS, chain, identity })
       return SeekerConnect
+    }
+
+    /**
+     * One wallet request, sent again once if Phantom refused its own stored token or lost the request
+     * while being unlocked (see utils/wallet-connect.ts). Picks up whatever the SDK stored meanwhile.
+     */
+    async function ask<T>(request: (sdk: typeof SeekerConnect) => Promise<T>): Promise<T> {
+      const sdk = await seeker()
+      const hadToken = !!(await sdk.restore().catch(() => null))
+      try {
+        return await withWalletRetry(hadToken, () => request(sdk))
+      } finally {
+        await refreshAuthorization()
+      }
     }
 
     async function setAuthorization(next: StoredAuthorization | null) {
@@ -96,7 +105,7 @@ export function SeekerWalletProvider({
     async function refreshAuthorization() {
       const stored = await SeekerConnect.restore().catch(() => undefined)
       if (stored === undefined) return
-      await setAuthorization(usableChain(stored, chain) ? stored : null)
+      await setAuthorization(stored?.chain === chain ? stored : null)
     }
 
     function connected() {
@@ -110,11 +119,7 @@ export function SeekerWalletProvider({
       client,
       rpcUrl: client.rpcUrl,
       async connect() {
-        const next = await connectWithFallback(
-          SeekerConnect,
-          { associationTimeoutMs: ASSOCIATION_TIMEOUT_MS, identity },
-          chain,
-        )
+        const next = await ask((sdk) => sdk.connect())
         await setAuthorization(next)
         return toAccount(next)!
       },
@@ -136,38 +141,40 @@ export function SeekerWalletProvider({
         const payload = new Uint8Array(getTransactionEncoder().encode(transaction))
         // Everything slow (the blockhash above, the send below) happens outside the wallet session,
         // so the wallet only has to show one approval and answer.
-        let signed: Uint8Array
-        try {
-          // A wallet connected on mainnet (see utils/wallet-connect.ts) would send to mainnet: sign only.
-          const mode = mustSignOnly(authorization, chain) ? 'sign' : signingMode(authorization?.capabilities)
-          if (mode === 'sign-and-send') {
-            const [signature] = await (await seeker()).signAndSendTransactions([payload])
-            return getBase58Decoder().decode(signature)
-          }
-          const results = await (await seeker()).signTransactions([payload])
-          signed = results[0]
-        } finally {
-          await refreshAuthorization()
+        // Signed by the wallet, sent by Owambe to devnet: the wallet's own network setting can't move it.
+        if (signingMode(authorization?.capabilities) === 'sign-and-send') {
+          const [signature] = await ask((sdk) => sdk.signAndSendTransactions([payload]))
+          return getBase58Decoder().decode(signature)
         }
+        const [signed] = await ask((sdk) => sdk.signTransactions([payload]))
         const { signature, wire } = readSignedTransaction(signed)
         await client.rpc.sendTransaction(wire, { encoding: 'base64', preflightCommitment: 'confirmed' }).send()
         return signature
       },
       async signIn(payload) {
-        const client = await seeker()
-        const result = await client.signIn(payload)
-        await setAuthorization(await client.restore())
-        return result
+        return ask((sdk) => sdk.signIn(payload))
       },
       async signMessages(message) {
         const { address } = connected()
-        const [signed] = await (await seeker()).signMessages([address], [message])
+        const [signed] = await ask((sdk) => sdk.signMessages([address], [message]))
         return signed
       },
     }
   }, [authorization, chain, client, identity, queryClient, queryKey])
 
   return <SeekerWalletContext.Provider value={value}>{children}</SeekerWalletContext.Provider>
+}
+
+/**
+ * Configures Seeker Connect only when the settings change. Each configure makes a new native client,
+ * so doing it before every request is wasted work (the stored token lives on the phone either way).
+ */
+let configured: string | undefined
+async function configureOnce(config: Parameters<typeof SeekerConnect.configure>[0]) {
+  const key = JSON.stringify(config)
+  if (key === configured) return
+  await SeekerConnect.configure(config)
+  configured = key
 }
 
 function toAccount(authorization: StoredAuthorization | null | undefined): SeekerWalletAccount | undefined {

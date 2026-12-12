@@ -156,12 +156,12 @@ Using Phantom (or Solflare, Backpack) instead of the Seeker wallet:
   `/.well-known/assetlinks.json`, which links it to the app package `com.ritapossible.owambe` signed with the
   CI build's debug key. Whether a wallet shows Owambe as verified is the wallet's choice; release signing
   and a listing in the Solana dApp Store are the sure way.
-- **Connect wallet** works whatever network the wallet is set to. Phantom turns down a devnet connection
-  unless its Testnet Mode is on with Solana Devnet picked, and the SDK reports that as "declined". Owambe
-  then asks again for mainnet and uses the wallet only to sign: every transaction carries a devnet
-  blockhash and Owambe sends it to devnet itself, so it can never land on mainnet. Devnet mode is still the
-  smoothest (the wallet can preview the transaction); the fallback is so nobody gets stuck. A wallet that
-  lost the request while being unlocked is asked once more automatically. See
+- Phantom must be in **Testnet Mode with Solana Devnet** picked: in Testnet Mode it turns down any other
+  network, and Owambe only ever asks for devnet.
+- Phantom doesn't always honour the token it handed out at connect. Seeker Connect then reports
+  "declined" though nobody tapped anything, so Owambe sends that request once more, which authorizes
+  afresh and goes through. A request the wallet lost while being unlocked is also sent once more. Owambe
+  asks the wallet only to sign, and sends every transaction to devnet itself. See
   [app/utils/wallet-connect.ts](app/utils/wallet-connect.ts).
 - The connect button is drawn by Owambe (the SDK's Compose button crashes the new React Native renderer),
   and the SDK's own pop-up cards are switched off with a one-line patch

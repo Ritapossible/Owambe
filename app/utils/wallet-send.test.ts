@@ -22,16 +22,20 @@ describe('signingMode', () => {
     expect(signingMode({ ...base, features: ['solana:signTransactions'] })).toBe('sign')
   })
 
-  it('asks the wallet to sign and send when it can’t sign alone', () => {
-    expect(signingMode(base)).toBe('sign-and-send')
+  it('asks the wallet to sign and send only when it says it can’t sign alone', () => {
+    expect(signingMode({ ...base, features: ['solana:signInWithSolana'] })).toBe('sign-and-send')
+  })
+
+  it('signs only when the wallet lists no features (older wallets such as Phantom)', () => {
+    expect(signingMode(base)).toBe('sign')
   })
 
   it('falls back to signing when the wallet can’t send', () => {
     expect(signingMode({ ...base, supportsSignAndSendTransactions: false })).toBe('sign')
   })
 
-  it('signs and sends when nothing is known about the wallet', () => {
-    expect(signingMode(undefined)).toBe('sign-and-send')
+  it('signs only when nothing is known about the wallet', () => {
+    expect(signingMode(undefined)).toBe('sign')
   })
 })
 

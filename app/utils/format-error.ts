@@ -55,7 +55,8 @@ export function isNetworkError(error: unknown): boolean {
 export const WALLET_MESSAGES: Record<string, string> = {
   'association-failed':
     'Your wallet didn’t answer. Open your wallet app and unlock it, come back to Owambe, then tap Try again.',
-  'authorization-declined': 'Your wallet said no to the connection. Tap Try again and approve it in your wallet.',
+  'authorization-declined':
+    'Your wallet turned down the connection. In Phantom, check Testnet Mode is on with Solana Devnet picked, then tap Try again.',
   cancelled: 'You cancelled. Nothing was sent.',
   'no-activity': 'Owambe couldn’t open your wallet. Keep Owambe on screen, then tap Try again.',
   'no-wallet-found': 'No Solana wallet found on this phone. Install Phantom or Solflare, then try again.',
