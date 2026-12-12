@@ -26,7 +26,8 @@ with test USDC. See [docs/PLAN.md](docs/PLAN.md).
    falls down the screen, and the naira total climbs; **view** opens the transfer in Solana Explorer.
 5. **Watch the guards:** the fourth ₦1,000 note is refused (the pouch is the cap, enforced by the token
    program); **End spraying** returns the fee SOL and deletes the phone key.
-6. **Then and now** on phone A shows the notes' naira when sprayed against today's CoinGecko rate.
+6. **Then and now** on phone A shows the notes' naira when sprayed against today's CoinGecko rate, with
+   the naira's last 24 hours as a chart and the total in dollars.
 
 Already run on devnet, with every transaction linked: [docs/DEVNET-PROOF.md](docs/DEVNET-PROOF.md) (one
 guest approval, three notes confirmed in under a second each, the fourth refused at the cap, SOL swept back,
@@ -34,7 +35,8 @@ allowance revoked).
 
 No phone to hand? `npm install && npm test` runs the whole pouch (approve, notes, cap, sweep, revoke)
 against the real SPL Token program in LiteSVM, and
-`curl https://owambe-proxy.vercel.app/api/rate` shows the live CoinGecko rate the app uses, with its age.
+`curl https://owambe-proxy.vercel.app/api/rate` shows the live CoinGecko rate the app uses, with its age
+(and `/api/history` the 24-hour chart).
 
 ## How it works
 
@@ -62,9 +64,24 @@ says so if it would replace an approval you already gave, and refuses a naira ra
 
 ## How CoinGecko API is used
 
+Two CoinGecko endpoints, five uses:
+
+| Endpoint | What Owambe does with it |
+| --- | --- |
+| `/simple/price?ids=usd-coin&vs_currencies=ngn,usd,gbp,eur,cad,ghs,kes,zar&include_24hr_change=true&include_last_updated_at=true` | Prices every note in naira; checks USDC is on its $1 peg before any money moves; shows a guest from abroad the pouch in their own currency; shows the naira's 24-hour move |
+| `/coins/usd-coin/market_chart?vs_currency=ngn&days=1` | Draws the naira's last 24 hours on the celebrant's "Then and now" card |
+
 - Every note is priced in naira at the moment it's sprayed: the app reads CoinGecko's live **USDC → NGN**
-  price (`/simple/price?ids=usd-coin&vs_currencies=ngn&include_last_updated_at=true`) and turns ₦1,000 into
-  the exact USDC amount for that note, rounding down so a guest never sends more than they chose.
+  price and turns ₦1,000 into the exact USDC amount for that note, rounding down so a guest never sends
+  more than they chose.
+- **Peg check:** the same call returns USDC's price in US dollars. If it is more than 1% away from $1, the
+  app won't fill a pouch and won't send a note ("USDC isn't trading at $1 on CoinGecko right now"), because
+  a note priced in naira through USDC is only fair while USDC is worth a dollar. This is a guard in
+  [core/src/guards.ts](core/src/guards.ts), next to the cap, fee and stale-rate rules, with tests.
+- **Your own currency:** half the guests at a Nigerian party may live in London, Toronto, Accra or Nairobi.
+  A guest can pick GBP, USD, EUR, CAD, GHS, KES or ZAR, and the pouch, each note and what they've sprayed
+  are shown in that currency too ("That's about £5.71 in British pounds, £0.57 a note"). Notes are still
+  priced and recorded in naira; the extra currency is for the guest's own sense of what they're giving.
 - The rate travels with the note: each note's on-chain memo records the naira value and the rate used
   (`owambe:1:n:<party>:<note no>:<naira>:<rate>:<name>`), so the celebrant's total in naira is what guests
   actually sprayed at the time, not today's rate applied afterwards. A guest writes their own memo, so the
@@ -74,13 +91,16 @@ says so if it would replace an approval you already gave, and refuses a naira ra
 - **Then and now:** the celebrant's screen compares the naira the notes were worth when they landed (each
   at its own checked rate) with what the same USDC is worth at today's CoinGecko rate, and shows the range
   of rates the night's notes were priced at. USDC keeps its dollar value while the naira moves, so this is
-  the gift's naira value protected, in one card.
+  the gift's naira value protected, in one card. Under it, a small chart of the naira's last 24 hours
+  (CoinGecko market chart, cached 5 minutes) with the low, the high, and whether the naira got weaker or
+  stronger; the running total also shows the USDC in dollars at CoinGecko's price.
 - The CoinGecko key never reaches the phone. A small Vercel function ([proxy/](proxy/)) holds it, calls
   CoinGecko, caches the answer for 30 seconds (a whole party stays far inside the Demo plan's 100 calls per
   minute), serves the last good rate for up to 10 minutes if CoinGecko is down, and tells the app how old
   the rate is. The app stops sending notes when the rate is more than five minutes old. A price outside
   ₦500 to ₦5,000 per USDC is treated as a bad answer, by both the proxy and the app, and each caller is
-  limited to 60 requests a minute.
+  limited to 60 requests a minute. All eight currencies come from one call, so the extras cost no more
+  CoinGecko calls than naira alone.
 - "Price data by CoinGecko", linking to coingecko.com, sits beside every naira price in the app.
 
 ## How Solana Mobile is used

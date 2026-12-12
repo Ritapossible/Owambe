@@ -3,6 +3,7 @@ import { Text, TextInput } from 'react-native'
 import { useQuery } from '@tanstack/react-query'
 import { Address, getBase64Encoder } from '@solana/kit'
 import {
+  FLICK_BLOCK_MESSAGES,
   findUsdcAccount,
   formatNaira,
   formatUsdc,
@@ -10,11 +11,13 @@ import {
   nairaToUsdcBaseUnits,
   PartyCode,
   readPouch,
+  usdcOnPeg,
 } from '@owambe/core'
 import { useSeekerWallet } from '@/components/seeker-wallet-provider'
 import { Button, Card, Chips, Divider, ErrorText, Eyebrow, Notice, Screen, ScreenTitle } from '@/components/owambe-ui'
 import { RateLine } from '@/features/rate/rate-line'
-import { rateAgeMs } from '@/features/rate/rate'
+import { formatNairaIn, HOME_CURRENCIES, HomeCurrency, rateAgeMs } from '@/features/rate/rate'
+import { useHomeCurrency } from '@/features/rate/use-home-currency'
 import { useRate } from '@/features/rate/use-rate'
 import { deleteGuestSession, GuestSession, saveGuestSession } from '@/features/party/storage'
 import { AppConfig } from '@/constants/app-config'
@@ -22,6 +25,8 @@ import { colors, placeholderColor, theme } from '@/constants/app-styles'
 import { ellipsify } from '@/utils/ellipsify'
 import { newPhoneSecret, phoneSignerFromSecret } from './phone-key'
 import { armInstructions, sendAndConfirmWithWallet } from './pouch-actions'
+
+const HOME_CHOICES = ['ngn', ...(Object.keys(HOME_CURRENCIES) as HomeCurrency[])] as const
 
 export function ArmForm({
   party,
@@ -37,6 +42,7 @@ export function ArmForm({
   const [pouchNaira, setPouchNaira] = useState(AppConfig.pouchChoices[1]!)
   const [noteNaira, setNoteNaira] = useState(AppConfig.noteChoices[2]!)
   const [name, setName] = useState('')
+  const [home, setHome] = useHomeCurrency()
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<unknown>(null)
   const [atas, setAtas] = useState<{ guest: Address; celebrant: Address }>()
@@ -77,11 +83,13 @@ export function ArmForm({
   const pouchUsdc = ngnPerUsdc ? nairaToUsdcBaseUnits(pouchNaira, ngnPerUsdc) : 0n
   const ownParty = account?.address === party.to
   const tooLittle = balance !== undefined && pouchUsdc > balance
-  const ready = !!account && !!atas && !!ngnPerUsdc && rateFresh && !ownParty && !tooLittle
+  // CoinGecko's dollar price of USDC: a pouch isn't filled while USDC is off its $1 peg.
+  const onPeg = usdcOnPeg(rate.data?.usdPerUsdc)
+  const ready = !!account && !!atas && !!ngnPerUsdc && rateFresh && onPeg && !ownParty && !tooLittle
 
   async function arm() {
     if (!account || !atas || !ngnPerUsdc) return
-    if (rateAgeMs(rate.data, Date.now()) > MAX_RATE_AGE_MS) return
+    if (rateAgeMs(rate.data, Date.now()) > MAX_RATE_AGE_MS || !usdcOnPeg(rate.data?.usdPerUsdc)) return
     setBusy(true)
     setError(null)
     const phoneSecret = newPhoneSecret()
@@ -142,6 +150,8 @@ export function ArmForm({
       : ngnPerUsdc
         ? 'Waiting for a fresh naira rate…'
         : 'Waiting for the naira rate…'
+  const homeValue = home && rateFresh ? formatNairaIn(pouchNaira, rate.data, home) : undefined
+  const homeNote = home && rateFresh ? formatNairaIn(noteNaira, rate.data, home) : undefined
 
   return (
     <Screen
@@ -170,8 +180,23 @@ export function ArmForm({
         <Chips label={formatNaira} onChange={setNoteNaira} options={AppConfig.noteChoices} value={noteNaira} />
         <Divider />
         <Text style={ngnPerUsdc && rateFresh ? theme.strong : theme.muted}>{quote}</Text>
+        {homeValue && homeNote ? (
+          <Text style={theme.body} testID="home-value">
+            That’s about {homeValue} in {HOME_CURRENCIES[home!].name.toLowerCase()}s, {homeNote} a note.
+          </Text>
+        ) : null}
         <RateLine />
         {balance !== undefined && <Text style={theme.muted}>Your wallet has {formatUsdc(balance)} USDC.</Text>}
+      </Card>
+
+      <Card>
+        <Eyebrow color={colors.muted}>Also show in</Eyebrow>
+        <Chips
+          label={(code: HomeCurrency | 'ngn') => (code === 'ngn' ? 'Naira only' : code.toUpperCase())}
+          onChange={(code) => setHome(code === 'ngn' ? null : code)}
+          options={HOME_CHOICES}
+          value={home ?? 'ngn'}
+        />
       </Card>
 
       <Card>
@@ -188,6 +213,11 @@ export function ArmForm({
         />
       </Card>
 
+      {!onPeg && (
+        <Notice testID="usdc-off-peg" tone="danger">
+          {FLICK_BLOCK_MESSAGES['usdc-off-peg']}
+        </Notice>
+      )}
       {ownParty && <Notice tone="danger">This is your own party code. Use another wallet to spray.</Notice>}
       {tooLittle && <Notice tone="danger">Your wallet doesn’t have enough USDC for this pouch.</Notice>}
       {oldDelegate && (

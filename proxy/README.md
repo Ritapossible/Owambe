@@ -1,7 +1,9 @@
 # Rate proxy and website
 
 The Owambe home page (`public/`, plain HTML with no build step) and one Vercel function,
-`GET /api/rate`, that returns the USDC price in naira from CoinGecko:
+`GET /api/rate`, that returns the USDC price in naira from CoinGecko (plus its price in USD, GBP, EUR, CAD,
+GHS, KES and ZAR, and the naira's 24-hour change, from the same call), and `GET /api/history`, the naira
+price of USDC over the last 24 hours for the celebrant's chart:
 
 ```json
 { "ngnPerUsdc": 1452.31, "updatedAt": 1765411200000, "fetchedAt": 1765411212000, "stale": false,

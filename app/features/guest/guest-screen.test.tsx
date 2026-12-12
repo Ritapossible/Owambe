@@ -237,6 +237,53 @@ describe('GuestScreen', () => {
     expect(guestSession()).toBeNull()
   })
 
+  it('will not fill the pouch while USDC is off its $1 peg on CoinGecko', async () => {
+    const w = (wallet.current = chainMock())
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () =>
+        Response.json({ ngnPerUsdc: RATE, usdPerUsdc: 0.96, updatedAt: 1, fetchedAt: 1, ageMs: 1_000, stale: false }),
+      ),
+    )
+    const screen = await renderWithProviders(<GuestScreen />)
+    await fireEvent.changeText(await screen.findByLabelText('Party code'), PARTY)
+    await fireEvent.press(screen.getByRole('button', { name: 'Join with this code' }))
+    expect(await screen.findByTestId('usdc-off-peg')).toBeTruthy()
+    await act(async () => {
+      await fireEvent.press(screen.getByTestId('arm-pouch'))
+    })
+    expect(w.sendTransactions).not.toHaveBeenCalled()
+    expect(guestSession()).toBeNull()
+  })
+
+  it('shows the pouch in the guest’s own currency when they pick one', async () => {
+    wallet.current = chainMock()
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () =>
+        Response.json({
+          ngnPerUsdc: 1400,
+          usdPerUsdc: 1,
+          perUsdc: { usd: 1, gbp: 0.8 },
+          updatedAt: 1,
+          fetchedAt: 1,
+          ageMs: 1_000,
+          stale: false,
+        }),
+      ),
+    )
+    const screen = await renderWithProviders(<GuestScreen />)
+    await fireEvent.changeText(await screen.findByLabelText('Party code'), PARTY)
+    await fireEvent.press(screen.getByRole('button', { name: 'Join with this code' }))
+    await screen.findByText('Spray Tolu')
+    expect(screen.queryByTestId('home-value')).toBeNull()
+    await act(async () => {
+      await fireEvent.press(screen.getByRole('radio', { name: 'GBP' }))
+    })
+    // ₦10,000 pouch ÷ 1400 × 0.8 = £5.71; ₦1,000 note = £0.57
+    expect((await screen.findByTestId('home-value')).props.children.join('')).toContain('£5.71')
+  })
+
   it('says when filling the pouch replaces an approval the wallet already gives', async () => {
     const w = (wallet.current = chainMock())
     Object.assign(w.client.rpc, {

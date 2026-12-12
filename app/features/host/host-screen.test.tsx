@@ -141,10 +141,28 @@ describe('HostScreen', () => {
       'owambe.host.v1',
       JSON.stringify({ v: 1, partyId: 'Ab3dEf7h', name: 'Tolu at 30', wallet: TEST_ADDRESS, startedAt: 1 }),
     )
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (url: string) =>
+        url.endsWith('/api/history')
+          ? Response.json({
+              points: [
+                [1, 1420],
+                [2, 1440],
+                [3, 1450],
+              ],
+            })
+          : Response.json({ ngnPerUsdc: 1450, usdPerUsdc: 1, updatedAt: 1, fetchedAt: 1, ageMs: 0, stale: false }),
+      ),
+    )
     const screen = await renderWithProviders(<HostScreen />)
     // Sprayed at 1,400 per USDC; the celebrant's live rate (from the mocked rate service) is 1,450.
     expect(await screen.findByText('Then and now', {}, { timeout: 8_000 })).toBeTruthy()
     expect(screen.getByText(/Up ₦3\d in naira since your notes landed/)).toBeTruthy()
     expect(screen.getByText(/priced at ₦1,400 per USDC; it is ₦1,450 now/)).toBeTruthy()
+    // The total in dollars, at CoinGecko's price for USDC, and the naira's last 24 hours as a chart.
+    expect(screen.getByText(/\(about \$0\.71\)/)).toBeTruthy()
+    expect(await screen.findByTestId('rate-chart')).toBeTruthy()
+    expect(screen.getByText(/The last 24 hours · naira weaker 2\.1% over 24h/)).toBeTruthy()
   })
 })

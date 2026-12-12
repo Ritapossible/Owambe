@@ -1,0 +1,45 @@
+import { describe, expect, it, vi } from 'vitest';
+import { createHistoryHandler, historyRequest, parseHistory } from '../src/history.js';
+
+const prices = (n: number) => ({ prices: Array.from({ length: n }, (_, i) => [1_000 + i * 300_000, 1360 + i * 0.1]) });
+
+describe('naira history', () => {
+  it('asks CoinGecko for 24 hours of USDC in naira, key in a header', () => {
+    const r = historyRequest('secret');
+    expect(r.url).toContain('/coins/usd-coin/market_chart?vs_currency=ngn&days=1');
+    expect(r.url).not.toContain('secret');
+    expect(r.headers['x-cg-demo-api-key']).toBe('secret');
+  });
+
+  it('thins 289 points to about 48, oldest first, keeping the latest', () => {
+    const h = parseHistory(prices(289));
+    expect(h.points.length).toBeLessThanOrEqual(50);
+    expect(h.points[0]![0]).toBe(1_000);
+    expect(h.points.at(-1)).toEqual([1_000 + 288 * 300_000, 1388.8]);
+    expect(h.low).toBe(1360);
+    expect(h.changePct).toBeCloseTo((28.8 / 1360) * 100, 5);
+  });
+
+  it('drops impossible prices and refuses an empty answer', () => {
+    const h = parseHistory({ prices: [[1, 1400], [2, 99_999], [3, 'x'], [4, 1410]] });
+    expect(h.points).toEqual([[1, 1400], [4, 1410]]);
+    expect(() => parseHistory({ prices: [] })).toThrow();
+  });
+
+  it('caches for 5 minutes and serves the last chart if CoinGecko fails', async () => {
+    let t = 0;
+    let fail = false;
+    const f = vi.fn(async () => (fail ? new Response('', { status: 429 }) : new Response(JSON.stringify(prices(10)))));
+    const handle = createHistoryHandler({ apiKey: 'k', fetch: f as never, now: () => t });
+    const get = () => new Request('https://x.test/api/history');
+    expect((await handle(get())).status).toBe(200);
+    t += 60_000;
+    await handle(get());
+    expect(f).toHaveBeenCalledTimes(1);
+    t += 5 * 60_000;
+    fail = true;
+    const res = await handle(get());
+    expect(res.status).toBe(200);
+    expect((await res.json()).points).toHaveLength(10);
+  });
+});

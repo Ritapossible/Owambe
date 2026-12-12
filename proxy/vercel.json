@@ -1,6 +1,6 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
-  "functions": { "api/rate.ts": { "maxDuration": 10 }, "api/rpc.ts": { "maxDuration": 15 } },
+  "functions": { "api/rate.ts": { "maxDuration": 10 }, "api/history.ts": { "maxDuration": 10 }, "api/rpc.ts": { "maxDuration": 15 } },
   "headers": [
     {
       "source": "/.well-known/assetlinks.json",

@@ -9,7 +9,7 @@ describe('rate proxy', () => {
     const r = coingeckoRequest('secret', 'demo');
     expect(r.url).not.toContain('secret');
     expect(r.headers['x-cg-demo-api-key']).toBe('secret');
-    expect(r.url).toContain('ids=usd-coin&vs_currencies=ngn');
+    expect(r.url).toContain('ids=usd-coin&vs_currencies=ngn,usd,gbp');
     expect(coingeckoRequest('s', 'pro').url).toMatch(/^https:\/\/pro-api\.coingecko\.com/);
   });
 
@@ -97,5 +97,40 @@ describe('rate proxy', () => {
     expect(staleReason('COINGECKO_API_KEY is not set')).toBe('Rate service is not configured');
     expect(staleReason('CoinGecko returned an unlikely USDC/NGN price: 9')).toBe('CoinGecko sent a price that looks wrong');
     expect(staleReason('fetch failed https://api.coingecko.com/?x-cg-demo-api-key=secret')).toBe('CoinGecko did not answer');
+  });
+});
+
+describe('more from the same CoinGecko call', () => {
+  const full = {
+    'usd-coin': {
+      ngn: 1368.25,
+      ngn_24h_change: -0.044,
+      usd: 0.9999,
+      gbp: 0.7731,
+      eur: 0.9271,
+      ghs: 11.86,
+      kes: 'oops',
+      zar: -3,
+      last_updated_at: 1_797_071_989,
+    },
+  };
+
+  it('keeps the dollar peg, the 24-hour change and every sane other currency', () => {
+    const p = parseCoingecko(full);
+    expect(p).toMatchObject({ ngnPerUsdc: 1368.25, usdPerUsdc: 0.9999, ngnChange24hPct: -0.044 });
+    expect(p.perUsdc).toEqual({ usd: 0.9999, gbp: 0.7731, eur: 0.9271, ghs: 11.86 });
+  });
+
+  it('still answers with naira alone when the extras are missing', () => {
+    const p = parseCoingecko({ 'usd-coin': { ngn: 1400 } });
+    expect(p.ngnPerUsdc).toBe(1400);
+    expect(p.usdPerUsdc).toBeUndefined();
+    expect(p.perUsdc).toBeUndefined();
+  });
+
+  it('passes the extras through the handler', async () => {
+    const handle = createRateHandler({ apiKey: 'k', fetch: (async () => new Response(JSON.stringify(full))) as never });
+    const body = await (await handle(get())).json();
+    expect(body).toMatchObject({ usdPerUsdc: 0.9999, perUsdc: { gbp: 0.7731 } });
   });
 });

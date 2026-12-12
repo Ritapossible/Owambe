@@ -42,6 +42,8 @@ export type SprayContext = {
   holding: boolean
   ngnPerUsdc: number | undefined
   rateAgeMs: number
+  /** CoinGecko's dollar price of USDC; undefined if the rate service didn't send one. */
+  usdPerUsdc?: number
   /** From the chain; pending notes are taken off inside the sprayer. */
   remaining: bigint
   balance: bigint
@@ -107,6 +109,7 @@ export class Sprayer {
       noteAmount: amount,
       msSinceLastNote: this.now() - this.lastNoteAt,
       rateAgeMs: ctx.rateAgeMs,
+      usdPerUsdc: ctx.usdPerUsdc,
     })
     if (!decision.ok) return { ok: false, reason: decision.reason }
 

@@ -6,7 +6,8 @@ import { FLICK_BLOCK_MESSAGES, findUsdcAccount, formatNaira, usdcBaseUnitsToNair
 import { useSeekerWallet } from '@/components/seeker-wallet-provider'
 import { Badge, Button, Card, ErrorText, Notice, Screen, Stat } from '@/components/owambe-ui'
 import { RateLine } from '@/features/rate/rate-line'
-import { rateAgeMs } from '@/features/rate/rate'
+import { formatNairaIn, rateAgeMs } from '@/features/rate/rate'
+import { useHomeCurrency } from '@/features/rate/use-home-currency'
 import { useRate } from '@/features/rate/use-rate'
 import { deleteGuestSession, GuestSession, saveGuestSession } from '@/features/party/storage'
 import { AppConfig } from '@/constants/app-config'
@@ -28,6 +29,7 @@ export function SprayView({
 }) {
   const { client } = useSeekerWallet()
   const rate = useRate()
+  const [home] = useHomeCurrency()
   const [signer, setSigner] = useState<KeyPairSigner>()
   const [atas, setAtas] = useState<{ guest: Address; celebrant: Address }>()
   const [holding, setHolding] = useState(false)
@@ -105,6 +107,7 @@ export function SprayView({
         holding: pressed,
         ngnPerUsdc: live.current.rate?.ngnPerUsdc,
         rateAgeMs: rateAgeMs(live.current.rate, Date.now()),
+        usdPerUsdc: live.current.rate?.usdPerUsdc,
         remaining: p.remaining,
         balance: p.balance,
         feeLamports: p.feeLamports,
@@ -166,6 +169,7 @@ export function SprayView({
   const ngnPerUsdc = rate.data?.ngnPerUsdc
   const left = pouch.data && ngnPerUsdc ? usdcBaseUnitsToNaira(pouch.data.remaining - inFlight, ngnPerUsdc) : null
   const notArmed = pouch.data && !pouch.data.armed
+  const homeSprayed = home && sprayedNaira > 0 ? formatNairaIn(sprayedNaira, rate.data, home) : undefined
 
   const landed = notes.filter((n) => n.status === 'landed').length
   const failed = notes.filter((n) => n.status === 'failed').length
@@ -184,6 +188,11 @@ export function SprayView({
         <View style={theme.row}>
           <View style={{ flex: 1 }}>
             <Stat label="Sprayed" testID="sprayed-total" value={formatNaira(sprayedNaira)} />
+            {homeSprayed ? (
+              <Text style={theme.muted} testID="sprayed-home">
+                about {homeSprayed}
+              </Text>
+            ) : null}
           </View>
           <View style={{ flex: 1 }}>
             <Stat

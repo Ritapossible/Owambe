@@ -75,6 +75,7 @@ describe('Sprayer', () => {
     expect(await sprayer.spray(ctx({ holding: false }))).toMatchObject({ ok: false, reason: 'not-holding' })
     expect(await sprayer.spray(ctx({ rateAgeMs: 10 * 60_000 }))).toMatchObject({ ok: false, reason: 'rate-stale' })
     expect(await sprayer.spray(ctx({ armed: false }))).toMatchObject({ ok: false, reason: 'not-armed' })
+    expect(await sprayer.spray(ctx({ usdPerUsdc: 0.95 }))).toMatchObject({ ok: false, reason: 'usdc-off-peg' })
     expect((await sprayer.spray(ctx())).ok).toBe(true)
     expect(await sprayer.spray(ctx())).toMatchObject({ ok: false, reason: 'cooldown' })
     tick(400)

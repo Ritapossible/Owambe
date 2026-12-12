@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   canSendNote,
+  usdcOnPeg,
   createFlickDetector,
   encodeNoteMemo,
   encodePartyCode,
@@ -96,6 +97,7 @@ describe('flick guards', () => {
   };
   it('allows a note when everything is in place', () => {
     expect(canSendNote(ready)).toEqual({ ok: true });
+    expect(canSendNote({ ...ready, usdPerUsdc: 0.9999 })).toEqual({ ok: true });
   });
   it.each([
     [{ partyScanned: false }, 'no-party'],
@@ -103,12 +105,21 @@ describe('flick guards', () => {
     [{ holding: false }, 'not-holding'],
     [{ msSinceLastNote: 100 }, 'cooldown'],
     [{ rateAgeMs: 10 * 60_000 }, 'rate-stale'],
+    [{ usdPerUsdc: 0.97 }, 'usdc-off-peg'],
+    [{ usdPerUsdc: 1.02 }, 'usdc-off-peg'],
     [{ noteAmount: 0n }, 'zero-note'],
     [{ remainingAllowance: 600_000n }, 'over-cap'],
     [{ walletBalance: 100n }, 'low-balance'],
     [{ feeLamports: 894_000n }, 'no-fee-sol'],
   ] as const)('blocks %o with %s', (patch, reason) => {
     expect(canSendNote({ ...ready, ...patch })).toEqual({ ok: false, reason });
+  });
+});
+
+describe('USDC peg', () => {
+  it('counts USDC within 1% of $1, or an unknown price, as on its peg', () => {
+    expect([0.99, 0.9999, 1.01, undefined].map((p) => usdcOnPeg(p))).toEqual([true, true, true, true]);
+    expect([0.989, 1.011, Number.NaN].map((p) => usdcOnPeg(p))).toEqual([false, false, true]);
   });
 });
 

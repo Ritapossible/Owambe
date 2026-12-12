@@ -32,3 +32,6 @@ export const MIN_NGN_PER_USDC = 500;
 export const MAX_NGN_PER_USDC = 5_000;
 /** How far a note's memo rate may sit from the celebrant's own fetched rate before it is ignored. */
 export const MEMO_RATE_TOLERANCE = 0.05;
+
+/** How far from $1 CoinGecko's USDC price may be before spraying pauses (1%). */
+export const USDC_PEG_TOLERANCE = 0.01;

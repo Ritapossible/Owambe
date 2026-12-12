@@ -34,7 +34,9 @@ import { deleteHostSession, HostSession, loadHostSession, saveHostSession } from
 import { sendAndConfirmWithWallet } from '@/features/guest/pouch-actions'
 import { AppConfig } from '@/constants/app-config'
 import { colors, placeholderColor, radius, space, theme } from '@/constants/app-styles'
-import { useRate } from '@/features/rate/use-rate'
+import { useRate, useRateHistory } from '@/features/rate/use-rate'
+import { describeNairaMove, Rate } from '@/features/rate/rate'
+import { RateChart } from '@/features/rate/rate-chart'
 import { noteColor } from './drops'
 import { FallingNotes } from './falling-notes'
 import { usePartyFeed } from './use-party-feed'
@@ -229,7 +231,8 @@ export function HostScreen() {
       <Card>
         <Stat label="Sprayed so far" size="xl" testID="party-total" value={formatNaira(totals.naira)} />
         <Text style={theme.body}>
-          {formatUsdc(totals.amount)} USDC · {totals.notes} {totals.notes === 1 ? 'note' : 'notes'}
+          {formatUsdc(totals.amount)} USDC{dollars(totals.amount, rate.data)} · {totals.notes}{' '}
+          {totals.notes === 1 ? 'note' : 'notes'}
         </Text>
         <Divider />
         <RateLine />
@@ -298,6 +301,7 @@ export function HostScreen() {
 
 /** Then and now: naira at the moment each note landed, against the same USDC at today's rate. */
 function ThenAndNowCard({ summary }: { summary: NonNullable<ReturnType<typeof thenAndNow>> }) {
+  const history = useRateHistory()
   const up = summary.change >= 0
   const moved = summary.rateHigh > summary.rateLow
   return (
@@ -317,9 +321,22 @@ function ThenAndNowCard({ summary }: { summary: NonNullable<ReturnType<typeof th
           ? `Tonight’s notes were priced between ${formatNaira(summary.rateLow)} and ${formatNaira(summary.rateHigh)} per USDC; it is ${formatNaira(summary.rateNow)} now.`
           : `Tonight’s notes were priced at ${formatNaira(summary.rateLow)} per USDC; it is ${formatNaira(summary.rateNow)} now.`}
       </Text>
+      {history.data ? (
+        <>
+          <Divider />
+          <Eyebrow color={colors.muted}>{`The last 24 hours · ${describeNairaMove(history.data.changePct)}`}</Eyebrow>
+          <RateChart history={history.data} />
+        </>
+      ) : null}
       <RateLine />
     </Card>
   )
+}
+
+/** " (about $12.40)": the USDC at CoinGecko's dollar price for it, when the rate service sent one. */
+function dollars(amount: bigint, rate: Rate | undefined): string {
+  if (!rate?.usdPerUsdc || amount <= 0n) return ''
+  return ` (about $${((Number(amount) / 1e6) * rate.usdPerUsdc).toFixed(2)})`
 }
 
 function Steps() {

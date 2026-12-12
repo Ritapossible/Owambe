@@ -1,5 +1,6 @@
 import { Linking, Pressable, Text, View } from 'react-native'
 import { formatNaira } from '@owambe/core'
+import { describeNairaMove } from './rate'
 import { useRate } from './use-rate'
 import { colors, space, theme } from '@/constants/app-styles'
 
@@ -12,6 +13,7 @@ export function RateLine() {
     : rate.isError
       ? 'Naira rate unavailable'
       : 'Getting the naira rate…'
+  const move = rate.data && !rate.data.stale ? describeNairaMove(rate.data.ngnChange24hPct) : undefined
   return (
     <Pressable
       accessibilityRole="link"
@@ -27,7 +29,8 @@ export function RateLine() {
         }}
       />
       <Text style={[theme.muted, { flex: 1 }]}>
-        {value} · Price data by <Text style={theme.link}>CoinGecko</Text>
+        {value}
+        {move ? ` · ${move}` : ''} · Price data by <Text style={theme.link}>CoinGecko</Text>
       </Text>
     </Pressable>
   )
