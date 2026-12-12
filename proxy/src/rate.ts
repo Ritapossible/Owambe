@@ -64,6 +64,36 @@ export function coingeckoRequest(apiKey: string, plan: 'demo' | 'pro' = 'demo'):
   };
 }
 
+/** Answers CoinGecko gives a key it won't take there (a paid key on the free host, or the other way round, or a key it stopped honouring). */
+const KEY_REFUSED = [400, 401, 403];
+
+/**
+ * The configured plan first. A key refused there is tried on the other host, then without a key on
+ * CoinGecko's public API, which serves these endpoints too (the edge cache keeps that to a few calls a
+ * minute). A busy or failing CoinGecko (429, 5xx) is not retried elsewhere.
+ */
+export async function fetchCoingecko(
+  doFetch: typeof fetch,
+  requestFor: (apiKey: string, plan: 'demo' | 'pro') => { url: string; headers: Record<string, string> },
+  apiKey: string,
+  plan: 'demo' | 'pro' = 'demo',
+): Promise<Response> {
+  const keyless = requestFor(apiKey, 'demo');
+  const tries = [
+    requestFor(apiKey, plan),
+    requestFor(apiKey, plan === 'pro' ? 'demo' : 'pro'),
+    { url: keyless.url, headers: { accept: 'application/json' } },
+  ];
+  let status = 0;
+  for (const { url, headers } of tries) {
+    const res = await doFetch(url, { headers });
+    if (res.ok) return res;
+    status = res.status;
+    if (!KEY_REFUSED.includes(status)) break;
+  }
+  throw new Error(`CoinGecko answered ${status}`);
+}
+
 export type ParsedPrice = {
   ngnPerUsdc: number;
   updatedAt: number;
@@ -131,9 +161,7 @@ export function createRateHandler(cfg: RateConfig) {
 
   async function refresh(): Promise<Omit<RateBody, 'stale' | 'ageMs'>> {
     if (!cfg.apiKey) throw new Error('COINGECKO_API_KEY is not set');
-    const { url, headers } = coingeckoRequest(cfg.apiKey, cfg.plan);
-    const res = await doFetch(url, { headers });
-    if (!res.ok) throw new Error(`CoinGecko answered ${res.status}`);
+    const res = await fetchCoingecko(doFetch, coingeckoRequest, cfg.apiKey, cfg.plan);
     const price = parseCoingecko(await res.json());
     return { ...price, fetchedAt: now(), source: 'coingecko', attribution: ATTRIBUTION };
   }
@@ -169,7 +197,14 @@ export function createRateHandler(cfg: RateConfig) {
       // Shows in Vercel's function logs, so a "last known" rate in the app can be traced to its cause.
       console.error(`rate refresh failed: ${message}`);
       if (cached && now() - cached.fetchedAt < maxStaleMs) return json({ ...body(true), reason: staleReason(message) }, 200, 0);
-      return json({ error: message.includes('COINGECKO_API_KEY') ? 'Rate service is not configured' : 'Rate unavailable' }, 502, 0);
+      return json(
+        {
+          error: message.includes('COINGECKO_API_KEY') ? 'Rate service is not configured' : 'Rate unavailable',
+          reason: staleReason(message),
+        },
+        502,
+        0,
+      );
     }
   };
 }

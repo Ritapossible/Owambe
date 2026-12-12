@@ -5,7 +5,7 @@
  * points for a small chart on the celebrant's screen. Cached for 5 minutes per instance and at the
  * edge: the chart moves slowly, and a whole party costs CoinGecko a handful of calls an hour.
  */
-import { MAX_NGN_PER_USDC, MIN_NGN_PER_USDC, staleReason } from './rate.js';
+import { fetchCoingecko, MAX_NGN_PER_USDC, MIN_NGN_PER_USDC, staleReason } from './rate.js';
 
 export type HistoryBody = {
   points: [number, number][];
@@ -74,30 +74,9 @@ export function createHistoryHandler(cfg: HistoryConfig) {
       },
     });
 
-  /**
-   * The configured plan first. A key refused there (400/401/403: a paid key sent to the free host, or the
-   * other way round) is tried on the other host, then without a key on CoinGecko's public API, which
-   * serves this chart too. Five-minute caching keeps the keyless fallback to a few calls an hour.
-   */
-  async function fetchChart(apiKey: string, plan: 'demo' | 'pro'): Promise<Response> {
-    const tries: { url: string; headers: Record<string, string> }[] = [
-      historyRequest(apiKey, plan),
-      historyRequest(apiKey, plan === 'pro' ? 'demo' : 'pro'),
-      { url: historyRequest(apiKey, 'demo').url, headers: { accept: 'application/json' } },
-    ];
-    let status = 0;
-    for (const { url, headers } of tries) {
-      const res = await doFetch(url, { headers });
-      if (res.ok) return res;
-      status = res.status;
-      if (![400, 401, 403].includes(status)) break;
-    }
-    throw new Error(`CoinGecko answered ${status}`);
-  }
-
   async function refresh(): Promise<HistoryBody> {
     if (!cfg.apiKey) throw new Error('COINGECKO_API_KEY is not set');
-    const res = await fetchChart(cfg.apiKey, cfg.plan ?? 'demo');
+    const res = await fetchCoingecko(doFetch, historyRequest, cfg.apiKey, cfg.plan ?? 'demo');
     return {
       ...parseHistory(await res.json(), cfg.maxPoints),
       fetchedAt: now(),

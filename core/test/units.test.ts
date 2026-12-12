@@ -73,7 +73,7 @@ describe('party code', () => {
     expect(parsePartyCode(code)).toEqual({ to: valid, partyId: 'Ab3dEf7h', name: "Chidi's 40th" });
   });
   it('finds the code inside a shared message pasted whole', () => {
-    const code = encodePartyCode({ to: valid, partyId: 'Ab3dEf7h', name: 'Tolu at 30' });
+    const code = encodePartyCode({ to: valid as never, partyId: 'Ab3dEf7h', name: 'Tolu at 30' });
     const message = `Spray me at Tolu at 30 on Owambe! Open Owambe and paste:\n${code}\nSee you there`;
     expect(parsePartyCode(message)).toEqual({ to: valid, partyId: 'Ab3dEf7h', name: 'Tolu at 30' });
   });

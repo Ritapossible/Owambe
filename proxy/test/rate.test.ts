@@ -54,7 +54,26 @@ describe('rate proxy', () => {
     const handle = createRateHandler({ apiKey: undefined, fetch: vi.fn() as never });
     const res = await handle(get());
     expect(res.status).toBe(502);
-    expect(await res.json()).toEqual({ error: 'Rate service is not configured' });
+    expect(await res.json()).toEqual({ error: 'Rate service is not configured', reason: 'Rate service is not configured' });
+  });
+
+  it('tries the other CoinGecko host, then the keyless public API, when the key is refused', async () => {
+    const seen: string[] = [];
+    const f = vi.fn(async (url: string, init: { headers: Record<string, string> }) => {
+      seen.push(`${new URL(url).host} ${Object.keys(init.headers).find((h) => h.startsWith('x-cg')) ?? 'no key'}`);
+      return seen.length < 3 ? new Response('', { status: 401 }) : ok(1450);
+    });
+    const res = await createRateHandler({ apiKey: 'secret-key', fetch: f as never })(get());
+    expect((await res.json()).ngnPerUsdc).toBe(1450);
+    expect(seen).toEqual(['api.coingecko.com x-cg-demo-api-key', 'pro-api.coingecko.com x-cg-pro-api-key', 'api.coingecko.com no key']);
+  });
+
+  it('says why in safe words when there is no rate at all', async () => {
+    const f = vi.fn(async () => new Response('', { status: 403 }));
+    const res = await createRateHandler({ apiKey: 'secret-key', fetch: f as never })(get());
+    const text = await res.text();
+    expect(JSON.parse(text)).toEqual({ error: 'Rate unavailable', reason: 'CoinGecko answered 403' });
+    expect(text).not.toContain('secret-key');
   });
 
   it('rejects malformed CoinGecko answers', () => {
