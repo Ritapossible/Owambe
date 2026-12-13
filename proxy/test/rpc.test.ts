@@ -56,6 +56,20 @@ describe('rpc relay', () => {
     expect(f).toHaveBeenCalledTimes(2);
   });
 
+  it('skips an upstream that answers a 4xx (a provider that stopped serving devnet) and never prefers it', async () => {
+    const f = vi.fn(async (url: string) =>
+      url === 'https://a.test'
+        ? new Response('busy', { status: 429 })
+        : url === 'https://b.test'
+          ? new Response('{"error":"not on free plan"}', { status: 400 })
+          : answer(7),
+    );
+    const handle = createRpcHandler({ fetch: f as never, upstreams: ['https://a.test', 'https://b.test', 'https://c.test'] });
+    expect(await (await handle(post(call('getSlot')))).json()).toMatchObject({ result: 7 });
+    await handle(post(call('getSlot')));
+    expect(f.mock.calls.map((c) => c[0])).toEqual(['https://a.test', 'https://b.test', 'https://c.test', 'https://c.test']);
+  });
+
   it('answers 502 with a JSON-RPC error when no upstream answers', async () => {
     const handle = createRpcHandler({ fetch: vi.fn(async () => { throw new Error('down'); }) as never });
     const res = await handle(post(call('getSlot')));

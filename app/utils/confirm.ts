@@ -13,8 +13,12 @@ export async function waitForSignature(
 ): Promise<void> {
   const deadline = Date.now() + timeoutMs
   while (Date.now() < deadline) {
-    const { value } = await rpc.getSignatureStatuses([signature]).send()
-    const status = value[0]
+    // One failed status check (a busy RPC, a dropped connection) is not a failed transaction: ask again.
+    const status = await rpc
+      .getSignatureStatuses([signature])
+      .send()
+      .then(({ value }) => value[0])
+      .catch(() => undefined)
     if (status?.err) throw new Error(`Transaction failed on chain: ${JSON.stringify(status.err)}`)
     if (status?.confirmationStatus === 'confirmed' || status?.confirmationStatus === 'finalized') return
     await sleep(intervalMs)

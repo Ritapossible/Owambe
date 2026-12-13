@@ -25,7 +25,7 @@ import { deleteGuestSession, GuestSession, saveGuestSession } from '@/features/p
 import { AppConfig } from '@/constants/app-config'
 import { colors, placeholderColor, theme } from '@/constants/app-styles'
 import { ellipsify } from '@/utils/ellipsify'
-import { refusedBeforeSending } from '@/utils/format-error'
+import { isWalletError, refusedBeforeSending } from '@/utils/format-error'
 import { newPhoneSecret, phoneSignerFromSecret } from './phone-key'
 import { armInstructions, sendAndConfirmWithWallet } from './pouch-actions'
 
@@ -164,14 +164,15 @@ export function ArmForm({
       await saveGuestSession(armed)
       onArmed(armed)
     } catch (e) {
-      // Keep the pouch if it may have gone through (SOL arrived, or we just couldn't confirm in time).
+      // The pouch key is only thrown away when the fill surely didn't happen: the wallet said no, or
+      // Solana refused it before it ran. A network failure after the wallet signed may still land, and
+      // deleting the key then would strand the pouch's USDC, so the pouch screen checks the chain instead.
       const { value: lamports } = await client.rpc
         .getBalance(signer.address)
         .send()
         .catch(() => ({ value: 0n }))
-      // A preflight refusal means the transaction never ran, so there is no pouch to keep.
-      const unsure = !refusedBeforeSending(e) && e instanceof Error && e.message.includes('did not confirm')
-      if (lamports > 0n || unsure) {
+      const surelyNotSent = !askedWallet || refusedBeforeSending(e) || isWalletError(e)
+      if (lamports > 0n || !surelyNotSent) {
         onArmed(session)
       } else {
         await deleteGuestSession()

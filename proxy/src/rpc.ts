@@ -21,7 +21,7 @@ export type RpcConfig = {
   maxBodyBytes?: number;
 };
 
-export const DEFAULT_UPSTREAMS = ['https://api.devnet.solana.com', 'https://solana-devnet.drpc.org'];
+export const DEFAULT_UPSTREAMS = ['https://api.devnet.solana.com', 'https://solana-devnet.api.onfinality.io/public'];
 
 /** Everything the app calls, plus a few read-only methods that are handy when checking by hand. */
 export const ALLOWED_METHODS = new Set([
@@ -124,8 +124,10 @@ export function createRpcHandler(cfg: RpcConfig = {}) {
           body,
           signal: controller.signal,
         });
-        // A busy or broken upstream: try the next one. Anything else is a real answer.
-        if (res.status === 429 || res.status >= 500) continue;
+        // Solana answers every real request, errors included, with HTTP 200. Anything else (429 busy, 5xx,
+        // or a 4xx such as a provider that stopped serving devnet) is that upstream failing: try the next,
+        // and never make it the preferred one.
+        if (!res.ok) continue;
         preferred = index;
         return new Response(await res.text(), {
           status: res.status,

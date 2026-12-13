@@ -221,6 +221,28 @@ describe('GuestScreen', () => {
     expect(await screen.findByText('Spraying Tolu', {}, { timeout: 10_000 })).toBeTruthy()
   })
 
+  it('keeps the pouch key when the network fails after the wallet signed, since the fill may still land', async () => {
+    const w = (wallet.current = chainMock())
+    w.sendTransactions.mockRejectedValueOnce(
+      Object.assign(new Error('Can’t reach Solana devnet.'), { name: 'RpcUnreachableError' }),
+    )
+    w.client.rpc.getBalance.mockImplementation((who: string) => ({
+      send: async () => {
+        if (who === TEST_ADDRESS) return { value: 1_000_000_000n }
+        throw new Error('fetch failed')
+      },
+    }))
+    const screen = await renderWithProviders(<GuestScreen />)
+    await fireEvent.changeText(await screen.findByLabelText('Party code'), PARTY)
+    await fireEvent.press(screen.getByRole('button', { name: 'Join with this code' }))
+    await screen.findByText(/Your wallet has/)
+    await act(async () => {
+      await fireEvent.press(screen.getByTestId('arm-pouch'))
+    })
+    await waitFor(() => expect(guestSession()?.phoneKey).toBeTruthy(), { timeout: 10_000 })
+    expect(await screen.findByText('Spraying Tolu', {}, { timeout: 10_000 })).toBeTruthy()
+  })
+
   it(
     'keeps the sprayed total across a restart, sends what is left as the last note, then tops up the same pouch',
     { timeout: 30_000 },

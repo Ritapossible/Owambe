@@ -30,7 +30,7 @@ export class AppConfig {
   static rpcBackups: string[] = [
     'https://api.devnet.solana.com',
     ...(/\/api\/rate\/?$/.test(AppConfig.rateUrl) ? [AppConfig.rateUrl.replace(/\/api\/rate\/?$/, '/api/rpc')] : []),
-    'https://solana-devnet.drpc.org',
+    'https://solana-devnet.api.onfinality.io/public',
   ]
   static networks: SolanaCluster[] = [createSolanaDevnet({ url: AppConfig.rpcUrl })]
   static usdcMint: Address = DEVNET_USDC_MINT

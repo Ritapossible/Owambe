@@ -43,6 +43,8 @@ function rawMessage(error: unknown): string {
 export function isNetworkError(error: unknown): boolean {
   return chain(error).some((e) => {
     if (e instanceof Error && e.name === 'RpcUnreachableError') return true
+    const code = kitCode(e)
+    if (code !== undefined && code >= 8_100_000 && code < 8_100_100) return true
     const message = rawMessage(e)
     return NETWORK_PATTERNS.some((pattern) => pattern.test(message))
   })
@@ -105,9 +107,10 @@ export function refusedBeforeSending(error: unknown): boolean {
 
 /** Plain words for a transaction Solana turned down, from the kit codes anywhere in the error's causes. */
 export function transactionErrorMessage(error: unknown): string | undefined {
+  // 81000xx codes are the RPC transport (an HTTP error, a blocked header): network trouble, not a refusal.
   const codes = chain(error)
     .map(kitCode)
-    .filter((c): c is number => c !== undefined)
+    .filter((c): c is number => c !== undefined && !(c >= 8_100_000 && c < 8_100_100))
   if (!codes.length) return undefined
   const has = (...wanted: number[]) => codes.some((c) => wanted.includes(c))
   if (has(KIT.accountNotFound, KIT.noFundsForFee, KIT.noFundsForRent, KIT.instructionNoFunds)) return NO_SOL_MESSAGE
