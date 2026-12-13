@@ -100,6 +100,18 @@ function kitCode(error: unknown): number | undefined {
   return match ? Number(match[1]) : undefined
 }
 
+/**
+ * True when the transaction's blockhash ran out before it reached Solana (the wallet sheet stayed open
+ * too long). Nothing ran, so the same instructions can go again with a fresh blockhash.
+ */
+export function blockhashExpired(error: unknown): boolean {
+  return chain(error).some(
+    (e) =>
+      kitCode(e) === KIT.blockhashNotFound ||
+      /blockhash not found|block height exceeded|blockhash.*expired/i.test(rawMessage(e)),
+  )
+}
+
 /** True when Solana refused the transaction in its preflight check, so it never ran and nothing moved. */
 export function refusedBeforeSending(error: unknown): boolean {
   return chain(error).some((e) => kitCode(e) === KIT.preflightFailed)

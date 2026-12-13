@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import {
   Address,
   appendTransactionMessageInstructions,
@@ -12,7 +12,7 @@ import {
   setTransactionMessageLifetimeUsingBlockhash,
   signTransactionMessageWithSigners,
 } from '@solana/kit'
-import { readSignedTransaction, signingMode } from './wallet-send'
+import { readSignedTransaction, retryOnExpiredBlockhash, signingMode } from './wallet-send'
 import { formatError, isWalletError, NO_SOL_MESSAGE, refusedBeforeSending, WALLET_MESSAGES } from './format-error'
 
 const base = { supportedTransactionVersions: [0], features: [] as string[], supportsSignAndSendTransactions: true }
@@ -143,5 +143,28 @@ describe('wallet errors', () => {
   it('leaves ordinary errors alone', () => {
     expect(isWalletError(new Error('nope'))).toBe(false)
     expect(formatError(new Error('nope'))).toBe('nope')
+  })
+})
+
+describe('retryOnExpiredBlockhash', () => {
+  const expired = () =>
+    Object.assign(new Error('Solana error #-32002'), {
+      context: { __code: -32002 },
+      cause: Object.assign(new Error('Solana error #7050008'), { context: { __code: 7050008 } }),
+    })
+
+  it('builds and asks once more when the blockhash ran out in the wallet', async () => {
+    const attempt = vi.fn().mockRejectedValueOnce(expired()).mockResolvedValueOnce('sig')
+    await expect(retryOnExpiredBlockhash(attempt)).resolves.toBe('sig')
+    expect(attempt).toHaveBeenCalledTimes(2)
+  })
+
+  it('gives up after the second expiry, and never retries other errors', async () => {
+    const twice = vi.fn().mockRejectedValue(expired())
+    await expect(retryOnExpiredBlockhash(twice)).rejects.toThrow()
+    expect(twice).toHaveBeenCalledTimes(2)
+    const declined = vi.fn().mockRejectedValue(new Error('declined'))
+    await expect(retryOnExpiredBlockhash(declined)).rejects.toThrow('declined')
+    expect(declined).toHaveBeenCalledOnce()
   })
 })

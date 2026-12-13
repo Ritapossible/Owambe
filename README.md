@@ -176,6 +176,10 @@ Using Phantom (or Solflare, Backpack) instead of the Seeker wallet:
   carries its own compute limit and price, so the wallet has no fee to estimate (Phantom's devnet fee
   estimate often fails with "Couldn't fetch network fee"). See
   [app/utils/wallet-connect.ts](app/utils/wallet-connect.ts).
+- Phantom on devnet shows "Couldn't fetch network fee" and calls devnet USDC "Unknown". Devnet itself prices
+  a pouch fill at 0.000006 SOL; the warning is Phantom's own fee service. A devnet blockhash lives about a
+  minute, so Owambe fetches it at `confirmed` just before the wallet opens, and if it runs out while the
+  sheet is open, builds the transaction again and asks the wallet once more by itself.
 - The connect button is drawn by Owambe (the SDK's Compose button crashes the new React Native renderer);
   everything behind it is the Seeker Connect SDK, including its own Seeker Connect cards while the wallet
   works.

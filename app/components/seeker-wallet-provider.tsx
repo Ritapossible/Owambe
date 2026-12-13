@@ -21,7 +21,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { Client, SolanaCluster } from '@wallet-ui/react-native-kit'
 import { createContext, PropsWithChildren, useContext, useMemo } from 'react'
 import { createOwambeClient } from '@/components/solana-client'
-import { readSignedTransaction, signingMode } from '@/utils/wallet-send'
+import { readSignedTransaction, retryOnExpiredBlockhash, signingMode } from '@/utils/wallet-send'
 import { withWalletRetry } from '@/utils/wallet-connect'
 import { walletFeeInstructions } from '@owambe/core'
 
@@ -109,6 +109,34 @@ export function SeekerWalletProvider({
       await setAuthorization(stored?.chain === chain ? stored : null)
     }
 
+    /**
+     * Build, sign and send one wallet transaction. The blockhash is fetched last, at 'confirmed' (the
+     * newest Solana will accept, so it lives longest), just before the wallet opens: the wallet has to
+     * sign it, so it can't be fetched any later.
+     */
+    async function signAndSend(address: Address, instructions: Instruction[]): Promise<string> {
+      const { value: latestBlockhash } = await client.rpc.getLatestBlockhash({ commitment: 'confirmed' }).send()
+      const transaction = pipe(
+        createTransactionMessage({ version: 0 }),
+        (message) => setTransactionMessageFeePayer(address, message),
+        (message) => setTransactionMessageLifetimeUsingBlockhash(latestBlockhash, message),
+        (message) => appendTransactionMessageInstructions([...walletFeeInstructions(), ...instructions], message),
+        compileTransaction,
+      )
+      const payload = new Uint8Array(getTransactionEncoder().encode(transaction))
+      // Everything slow (the blockhash above, the send below) happens outside the wallet session,
+      // so the wallet only has to show one approval and answer.
+      // Signed by the wallet, sent by Owambe to devnet: the wallet's own network setting can't move it.
+      if (signingMode(authorization?.capabilities) === 'sign-and-send') {
+        const [signature] = await ask((sdk) => sdk.signAndSendTransactions([payload]))
+        return getBase58Decoder().decode(signature)
+      }
+      const [signed] = await ask((sdk) => sdk.signTransactions([payload]))
+      const { signature, wire } = readSignedTransaction(signed)
+      await client.rpc.sendTransaction(wire, { encoding: 'base64', preflightCommitment: 'confirmed' }).send()
+      return signature
+    }
+
     function connected() {
       if (!account) throw new Error('Connect a wallet first')
       return account
@@ -131,26 +159,7 @@ export function SeekerWalletProvider({
       identity,
       async sendTransactions(instructions) {
         const { address } = connected()
-        const { value: latestBlockhash } = await client.rpc.getLatestBlockhash().send()
-        const transaction = pipe(
-          createTransactionMessage({ version: 0 }),
-          (message) => setTransactionMessageFeePayer(address, message),
-          (message) => setTransactionMessageLifetimeUsingBlockhash(latestBlockhash, message),
-          (message) => appendTransactionMessageInstructions([...walletFeeInstructions(), ...instructions], message),
-          compileTransaction,
-        )
-        const payload = new Uint8Array(getTransactionEncoder().encode(transaction))
-        // Everything slow (the blockhash above, the send below) happens outside the wallet session,
-        // so the wallet only has to show one approval and answer.
-        // Signed by the wallet, sent by Owambe to devnet: the wallet's own network setting can't move it.
-        if (signingMode(authorization?.capabilities) === 'sign-and-send') {
-          const [signature] = await ask((sdk) => sdk.signAndSendTransactions([payload]))
-          return getBase58Decoder().decode(signature)
-        }
-        const [signed] = await ask((sdk) => sdk.signTransactions([payload]))
-        const { signature, wire } = readSignedTransaction(signed)
-        await client.rpc.sendTransaction(wire, { encoding: 'base64', preflightCommitment: 'confirmed' }).send()
-        return signature
+        return retryOnExpiredBlockhash(() => signAndSend(address, instructions))
       },
       async signIn(payload) {
         return ask((sdk) => sdk.signIn(payload))
