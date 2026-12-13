@@ -54,3 +54,18 @@ to the same pouch with one more approval.
 Guest `72TtxxAAfkGumm18VmtjiR3CxtvPW4GJ8KDdEpxigL9B`, celebrant
 `AcNK9Q7xSVBrRHaDLC7PjvhPqzkX5qHM9VHD5xSNMedu`, pouch key `FxbWCES7U59xpeA4qRDyYVd23yoj5WEMEDLy6hxNUEaD`
 (devnet wallets).
+
+## The pouch that holds its USDC, on a phone (13–14 December 2026)
+
+Party "Birthday Cruise" (`7299QQAM`), celebrant `AcNK9Q7xSVBrRHaDLC7PjvhPqzkX5qHM9VHD5xSNMedu` on Phantom, guest on
+Solana Mobile's Mock MWA Wallet (`4bizdr9z64Z6szgzB2byehcpDTk5CWe43RZ7gJnE2ocR`), both through Seeker Connect.
+
+| Step | Transaction |
+| --- | --- |
+| Fill the pouch, ₦10,000 = 7.269819 USDC into the pouch key's own USDC account | [3EyWfi…FKA82](https://explorer.solana.com/tx/3EyWfitA6JWgPsDJXgmqsbqYqo5VJo25F4aGCknE9SioxNq7PLL4oTgXewFhBuKBY41sDp1CHzymZmmq4efFKA82?cluster=devnet) |
+| Top up the same pouch, ₦5,000 | [4Ubmmk…eiRrT](https://explorer.solana.com/tx/4UbmmktanGQyaASHSYNn94dNyoBrF41ZkCJbkfoZPWsNBFNGhF1RZGzBiUHJVP8wiaBiP5XtVJQkQuuyJCeiWRrT?cluster=devnet) |
+| Notes 1–12 from "Helen", signed by the pouch key with no wallet pop-up, 22:51:27–22:52:02 UTC | memos `owambe:1:n:7299QQAM:1…12:1000` |
+| A second pouch, then notes 1–10 from "Faith", 23:09:11–23:09:20 UTC | [3TQtGk…VxySUw](https://explorer.solana.com/tx/3TQtGko9uyTjJgDCJzGchtdJoKkMQcVM2b7reiA5jZ7qyBDYcEcZzUVXkjLxAhQAkU27i4Sxw3xgtJthPPVxySUw?cluster=devnet) |
+
+All 22 notes confirmed. The celebrant's USDC account went from 26.539533 to 42.533406 (+15.993873 USDC, 22 × ₦1,000).
+Read back with the app's own note reader, the party totals 22 notes, ₦22,000.

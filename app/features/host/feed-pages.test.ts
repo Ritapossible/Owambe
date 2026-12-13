@@ -72,6 +72,23 @@ describe('readInOrder', () => {
     expect(second).toEqual({ items: ['sig1', 'sig2'], newest: 'sig2' })
   })
 
+  it('keeps what it read when one read is refused, so the next poll carries on from there', async () => {
+    const read = async (r: SignatureRow) => {
+      if (r.signature === 'sig2') throw new Error('HTTP error (429): Too Many Requests')
+      return r.signature
+    }
+    const result = await readInOrder(rows(4), read)
+    expect(result.items).toEqual(['sig0', 'sig1'])
+    expect(result.newest).toBe('sig1')
+    expect(result.error).toBeInstanceOf(Error)
+  })
+
+  it('pauses between reads when asked', async () => {
+    const sleep = vi.fn(async () => {})
+    await readInOrder(rows(3), async (r) => r.signature, { pauseMs: 150, sleep })
+    expect(sleep).toHaveBeenCalledTimes(2)
+  })
+
   it('moves past rows that hold no note, and reports nothing handled when the oldest is not served', async () => {
     expect(await readInOrder(rows(2), async () => null)).toEqual({ items: [], newest: 'sig1' })
     expect(await readInOrder(rows(2), async () => NOT_YET)).toEqual({ items: [], newest: undefined })

@@ -7,6 +7,8 @@ import { fetchNewSignatures, NOT_YET, readInOrder } from './feed-pages'
 import { RpcTransaction, toFeedTransaction } from './feed-rpc'
 
 const POLL_MS = 3_000
+/** Pause between transaction reads, so catching up on many notes stays under devnet's rate limit. */
+const READ_PAUSE_MS = 150
 
 /**
  * Watches the celebrant's USDC account and keeps every note for this party. Polls rather than
@@ -51,26 +53,35 @@ export function usePartyFeed({
         if (cancelled || sigs.length === 0) return
         // Oldest first, so the ticker reads in order. A transaction RPC can't serve yet stops the
         // pass there, and it is read again on the next poll rather than lost.
-        const { items: found, newest: done } = await readInOrder(sigs, async (s) => {
-          if (s.err) return null
-          if (s.blockTime !== null && s.blockTime !== undefined && Number(s.blockTime) < since) return null
-          const tx = await client.rpc
-            .getTransaction(s.signature, {
-              commitment: 'confirmed',
-              encoding: 'json',
-              maxSupportedTransactionVersion: 0,
+        const {
+          items: found,
+          newest: done,
+          error: readError,
+        } = await readInOrder(
+          sigs,
+          async (s) => {
+            if (s.err) return null
+            if (s.blockTime !== null && s.blockTime !== undefined && Number(s.blockTime) < since) return null
+            const tx = await client.rpc
+              .getTransaction(s.signature, {
+                commitment: 'confirmed',
+                encoding: 'json',
+                maxSupportedTransactionVersion: 0,
+              })
+              .send()
+            if (!tx) return NOT_YET
+            return readReceivedNote(toFeedTransaction(s.signature, tx as unknown as RpcTransaction), {
+              celebrantAta: celebrantAta!,
+              mint: AppConfig.usdcMint,
+              partyId: partyId!,
             })
-            .send()
-          if (!tx) return NOT_YET
-          return readReceivedNote(toFeedTransaction(s.signature, tx as unknown as RpcTransaction), {
-            celebrantAta: celebrantAta!,
-            mint: AppConfig.usdcMint,
-            partyId: partyId!,
-          })
-        })
+          },
+          { pauseMs: READ_PAUSE_MS },
+        )
         if (done) newest.current = done
         if (!cancelled && found.length) setNotes((prev) => [...prev, ...found])
-        setError(null)
+        // Progress means the connection works; only a pass that read nothing counts as an error.
+        if (!cancelled) setError(readError && !done ? readError : null)
       } catch (e) {
         if (!cancelled) setError(e)
       } finally {

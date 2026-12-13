@@ -48,11 +48,25 @@ export const NOT_YET = Symbol('not yet')
 export async function readInOrder<S extends string, T>(
   newestFirst: readonly SignatureRow<S>[],
   read: (row: SignatureRow<S>) => Promise<T | null | typeof NOT_YET>,
-): Promise<{ items: T[]; newest: S | undefined }> {
+  opts: { pauseMs?: number; sleep?: (ms: number) => Promise<void> } = {},
+): Promise<{ items: T[]; newest: S | undefined; error?: unknown }> {
   const items: T[] = []
   let newest: S | undefined
+  const pauseMs = opts.pauseMs ?? 0
+  const sleep = opts.sleep ?? ((ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms)))
+  let first = true
   for (const row of [...newestFirst].reverse()) {
-    const result = await read(row)
+    // A short pause between reads keeps a big catch-up under public devnet's rate limit.
+    if (!first && pauseMs > 0) await sleep(pauseMs)
+    first = false
+    let result: T | null | typeof NOT_YET
+    try {
+      result = await read(row)
+    } catch (error) {
+      // A refused read (devnet's "429 Too Many Requests") keeps what was read so far; the next
+      // poll carries on from here instead of starting the whole catch-up again.
+      return { items, newest, error }
+    }
     if (result === NOT_YET) break
     if (result !== null) items.push(result)
     newest = row.signature
