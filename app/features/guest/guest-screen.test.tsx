@@ -6,6 +6,7 @@ import { SYSTEM_PROGRAM_ADDRESS } from '@solana-program/system'
 import {
   DEVNET_USDC_MINT,
   encodePartyCode,
+  findUsdcAccount,
   nairaToUsdcBaseUnits,
   parseNoteMemo,
   parsePartyCode,
@@ -32,7 +33,7 @@ function guestSession() {
   return raw ? JSON.parse(raw) : null
 }
 
-function chainMock() {
+function chainMock({ pouch = nairaToUsdcBaseUnits(10_000, RATE) }: { pouch?: bigint } = {}) {
   const w = createSeekerWalletMock()
   const sent: string[] = []
   Object.assign(w.client.rpc, {
@@ -49,17 +50,19 @@ function chainMock() {
         value: { blockhash: 'EtWTRABZaYq6iMfeYKouRu166VU2xqa1wcaWoxPkrZBG', lastValidBlockHeight: 100n },
       }),
     })),
-    // The guest's USDC account, with the pouch key from secure storage as its delegate.
-    getAccountInfo: vi.fn(() => ({
+    // Every USDC account holds 100 USDC, except the pouch key's own account (from secure storage), which holds the pouch.
+    getAccountInfo: vi.fn((address: string) => ({
       send: async () => {
+        const phoneKey = guestSession()?.phoneKey
+        const isPouch = !!phoneKey && address === (await findUsdcAccount(phoneKey, DEVNET_USDC_MINT))
         const data = getTokenEncoder().encode({
           mint: DEVNET_USDC_MINT,
-          owner: TEST_ADDRESS,
-          amount: 100_000_000n,
-          delegate: guestSession()?.phoneKey ?? null,
+          owner: isPouch ? phoneKey : TEST_ADDRESS,
+          amount: isPouch ? pouch : 100_000_000n,
+          delegate: null,
           state: AccountState.Initialized,
           isNative: null,
-          delegatedAmount: nairaToUsdcBaseUnits(10_000, RATE),
+          delegatedAmount: 0n,
           closeAuthority: null,
         })
         return { value: { data: [getBase64Decoder().decode(data), 'base64'] } }
@@ -109,10 +112,12 @@ describe('GuestScreen', () => {
         await fireEvent.press(screen.getByTestId('arm-pouch'))
       })
 
-      // One wallet approval: create the celebrant's account if needed, approve the cap, fund fees, memo.
+      // One wallet approval: open the celebrant's and the pouch's USDC accounts if needed, move the USDC into the
+      // pouch, fund fees, memo.
       await waitFor(() => expect(w.sendTransactions).toHaveBeenCalledOnce(), { timeout: 10_000 })
       const [ixs] = w.sendTransactions.mock.calls[0]
       expect(ixs.map((ix: { programAddress: string }) => ix.programAddress)).toEqual([
+        'ATokenGPvbdGVxr1b2hvZbsiqW5xWH25efTNsLJA8knL',
         'ATokenGPvbdGVxr1b2hvZbsiqW5xWH25efTNsLJA8knL',
         TOKEN_PROGRAM_ADDRESS,
         SYSTEM_PROGRAM_ADDRESS,
@@ -238,26 +243,9 @@ describe('GuestScreen', () => {
           createdAt: 1,
         }),
       )
-      const w = (wallet.current = chainMock())
       // The rate moved a hair since the pouch was filled: 29 base units short of a full ₦1,000 note.
       const left = nairaToUsdcBaseUnits(1_000, RATE) - 29n
-      Object.assign(w.client.rpc, {
-        getAccountInfo: vi.fn(() => ({
-          send: async () => {
-            const data = getTokenEncoder().encode({
-              mint: DEVNET_USDC_MINT,
-              owner: TEST_ADDRESS,
-              amount: 100_000_000n,
-              delegate: signer.address,
-              state: AccountState.Initialized,
-              isNative: null,
-              delegatedAmount: left,
-              closeAuthority: null,
-            })
-            return { value: { data: [getBase64Decoder().decode(data), 'base64'] } }
-          },
-        })),
-      })
+      const w = (wallet.current = chainMock({ pouch: left }))
       const screen = await renderWithProviders(<GuestScreen />)
       expect(await screen.findByText('₦9,000', {}, { timeout: 10_000 })).toBeTruthy()
 
@@ -272,7 +260,7 @@ describe('GuestScreen', () => {
       expect(memo).toMatchObject({ noteNo: 10, naira: 1000 })
       await waitFor(() => expect(guestSession().sprayedNaira).toBe(10_000), { timeout: 10_000 })
 
-      // Top up: one wallet approval for the same pouch key. It still has fee SOL, so none is sent.
+      // Top up: one wallet approval into the same pouch key's account. It still has fee SOL, so none is sent.
       await act(async () => {
         await fireEvent.press(screen.getByTestId('top-up'))
       })
@@ -282,6 +270,7 @@ describe('GuestScreen', () => {
       await waitFor(() => expect(w.sendTransactions).toHaveBeenCalledOnce(), { timeout: 10_000 })
       const [ixs] = w.sendTransactions.mock.calls[0]
       expect(ixs.map((ix: { programAddress: string }) => ix.programAddress)).toEqual([
+        'ATokenGPvbdGVxr1b2hvZbsiqW5xWH25efTNsLJA8knL',
         TOKEN_PROGRAM_ADDRESS,
         SPL_MEMO_PROGRAM_ADDRESS,
       ])
@@ -375,33 +364,6 @@ describe('GuestScreen', () => {
     })
     // ₦10,000 pouch ÷ 1400 × 0.8 = £5.71; ₦1,000 note = £0.57
     expect((await screen.findByTestId('home-value')).props.children.join('')).toContain('£5.71')
-  })
-
-  it('says when filling the pouch replaces an approval the wallet already gives', async () => {
-    const w = (wallet.current = chainMock())
-    Object.assign(w.client.rpc, {
-      getAccountInfo: vi.fn(() => ({
-        send: async () => {
-          const data = getTokenEncoder().encode({
-            mint: DEVNET_USDC_MINT,
-            owner: TEST_ADDRESS,
-            amount: 100_000_000n,
-            delegate: CELEBRANT as never,
-            state: AccountState.Initialized,
-            isNative: null,
-            delegatedAmount: 5_000_000n,
-            closeAuthority: null,
-          })
-          return { value: { data: [getBase64Decoder().decode(data), 'base64'] } }
-        },
-      })),
-    })
-    const screen = await renderWithProviders(<GuestScreen />)
-    await fireEvent.changeText(await screen.findByLabelText('Party code'), PARTY)
-    await fireEvent.press(screen.getByRole('button', { name: 'Join with this code' }))
-    expect(
-      await screen.findByText(/already lets 9WzD\.\.AWWM spend 5 USDC\. Filling this pouch replaces that approval\./),
-    ).toBeTruthy()
   })
 
   it('refuses to spray your own party', async () => {

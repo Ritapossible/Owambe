@@ -3,7 +3,7 @@ import { FailedTransactionMetadata } from 'litesvm';
 import { describe, expect, it } from 'vitest';
 import {
   DEFAULT_FEE_FUND_LAMPORTS,
-  armPouchInstructions,
+  fillPouchInstructions,
   encodeNoteMemo,
   findUsdcAccount,
   nairaToUsdcBaseUnits,
@@ -14,7 +14,6 @@ import {
   noteRate,
   priceNotes,
   readReceivedNote,
-  remainingFor,
   signLocally,
   summariseParty,
   type FeedTransaction,
@@ -117,18 +116,19 @@ describe('signing on the phone', () => {
     const celebrantAta = await findUsdcAccount(celebrant.address, mint);
     await mustSend(svm, celebrant, partySetupInstructions({ celebrant, celebrantAta, mint, partyId: PARTY }));
     const phoneKey = await generateKeyPairSigner();
+    const pouchAta = await findUsdcAccount(phoneKey.address, mint);
     const amount = nairaToUsdcBaseUnits(2_000, 1450);
-    await mustSend(svm, guest, armPouchInstructions({ guest, guestAta, mint, phoneKey: phoneKey.address, amount, feeLamports: DEFAULT_FEE_FUND_LAMPORTS, partyId: PARTY }));
+    await mustSend(svm, guest, fillPouchInstructions({ guest, guestAta, pouchAta, mint, phoneKey: phoneKey.address, amount, feeLamports: DEFAULT_FEE_FUND_LAMPORTS, partyId: PARTY }));
 
     const note = nairaToUsdcBaseUnits(1_000, 1450);
     const memo = encodeNoteMemo({ partyId: PARTY, noteNo: 1, naira: 1000, rate: 1450 });
     const lifetime = { blockhash: svm.latestBlockhash() as Blockhash, lastValidBlockHeight: 1_000_000n };
-    const { transaction, signature, wire } = await signLocally(noteInstructions({ phoneKey, guestAta, celebrantAta, mint, amount: note, memo }), phoneKey, lifetime);
+    const { transaction, signature, wire } = await signLocally(noteInstructions({ phoneKey, pouchAta, celebrantAta, mint, amount: note, memo }), phoneKey, lifetime);
     expect(typeof wire).toBe('string');
     expect(signature.length).toBeGreaterThan(80);
     const res = svm.sendTransaction(transaction);
     expect(res instanceof FailedTransactionMetadata).toBe(false);
-    expect(remainingFor(readPouch(tokenData(svm, guestAta)), phoneKey.address)).toBe(amount - note);
+    expect(readPouch(tokenData(svm, pouchAta)).balance).toBe(amount - note);
   });
 });
 

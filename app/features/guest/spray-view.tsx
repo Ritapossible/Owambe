@@ -22,7 +22,7 @@ import { colors, fonts, radius, space, theme } from '@/constants/app-styles'
 import { ellipsify } from '@/utils/ellipsify'
 import { NETWORK_MESSAGE } from '@/utils/format-error'
 import { phoneSignerFromSecret } from './phone-key'
-import { sendAndConfirmWithWallet, sweepPouchKey, topUpInstructions } from './pouch-actions'
+import { emptyPouch, sendAndConfirmWithWallet, topUpInstructions } from './pouch-actions'
 import { Sprayer, SprayerRpc } from './sprayer'
 import { useFlickSensor } from './use-flick-sensor'
 import { usePouch } from './use-pouch'
@@ -38,7 +38,7 @@ export function SprayView({
   const rate = useRate()
   const [home] = useHomeCurrency()
   const [signer, setSigner] = useState<KeyPairSigner>()
-  const [atas, setAtas] = useState<{ guest: Address; celebrant: Address }>()
+  const [atas, setAtas] = useState<{ guest: Address; celebrant: Address; pouch: Address }>()
   const [holding, setHolding] = useState(false)
   const [tapMode, setTapMode] = useState(false)
   const [message, setMessage] = useState<string | null>(null)
@@ -58,10 +58,11 @@ export function SprayView({
     void Promise.all([
       findUsdcAccount(session.guestWallet as Address, AppConfig.usdcMint),
       findUsdcAccount(session.party.to, AppConfig.usdcMint),
-    ]).then(([guest, celebrant]) => setAtas({ guest, celebrant }))
+      findUsdcAccount(session.phoneKey as Address, AppConfig.usdcMint),
+    ]).then(([guest, celebrant, pouch]) => setAtas({ guest, celebrant, pouch }))
   }, [session])
 
-  const pouch = usePouch({ guestAta: atas?.guest, phoneKey: signer?.address, live: !ending })
+  const pouch = usePouch({ guestAta: atas?.guest, pouchAta: atas?.pouch, phoneKey: signer?.address, live: !ending })
 
   const sprayer = useMemo(() => {
     if (!signer || !atas) return null
@@ -83,7 +84,7 @@ export function SprayView({
         signer,
         partyId: session.party.partyId,
         sprayerName: session.sprayerName,
-        guestAta: atas.guest,
+        pouchAta: atas.pouch,
         celebrantAta: atas.celebrant,
         mint: AppConfig.usdcMint,
         noteNaira: session.noteNaira,
@@ -160,7 +161,13 @@ export function SprayView({
         await sprayer.refreshStatuses().catch(() => undefined)
         await new Promise((r) => setTimeout(r, 1_000))
       }
-      const signature = await sweepPouchKey(client.rpc, signer, session.guestWallet as Address)
+      if (!atas) throw new Error('Still reading the pouch. Try again in a moment.')
+      const signature = await emptyPouch(client.rpc, signer, {
+        guest: session.guestWallet as Address,
+        guestAta: atas.guest,
+        pouchAta: atas.pouch,
+        mint: AppConfig.usdcMint,
+      })
       await deleteGuestSession()
       onEnded(signature)
     } catch (e) {
@@ -180,9 +187,9 @@ export function SprayView({
       const instructions = topUpInstructions({
         guest: account.address,
         guestAta: atas.guest,
+        pouchAta: atas.pouch,
         mint: AppConfig.usdcMint,
         phoneKey: signer.address,
-        stillLeft: p.armed ? p.remaining - inFlightNow : 0n,
         addUsdc: nairaToUsdcBaseUnits(topUpNaira, ngnPerUsdc),
         feeLamports: p.feeLamports,
         partyId: session.party.partyId,
@@ -205,7 +212,7 @@ export function SprayView({
   function confirmEnd() {
     Alert.alert(
       'End spraying?',
-      'The fee SOL left on this phone goes back to your wallet and the pouch key is deleted.',
+      'What’s left in the pouch and its fee SOL go back to your wallet, and the pouch key is deleted.',
       [
         { style: 'cancel', text: 'Keep spraying' },
         { text: 'End', onPress: () => void end() },
@@ -225,7 +232,7 @@ export function SprayView({
   const ngnPerUsdc = rate.data?.ngnPerUsdc
   const left = pouch.data && ngnPerUsdc ? usdcBaseUnitsToNaira(pouch.data.remaining - inFlight, ngnPerUsdc) : null
   const notArmed = pouch.data && !pouch.data.armed
-  // No allowance and no fee SOL: the fill never went through, so nothing left the guest's wallet.
+  // No pouch account and no fee SOL: the fill never went through, so nothing left the guest's wallet.
   const neverFilled = notArmed && pouch.data!.feeLamports === 0n
   const homeSprayed = home && sprayedNaira > 0 ? formatNairaIn(sprayedNaira, rate.data, home) : undefined
 
@@ -235,7 +242,7 @@ export function SprayView({
   const wrongWallet = !!account && account.address !== session.guestWallet
   const topUpUsdc = ngnPerUsdc ? nairaToUsdcBaseUnits(topUpNaira, ngnPerUsdc) : 0n
   const topUpTotal = (pouch.data?.armed ? pouch.data.remaining - inFlight : 0n) + topUpUsdc
-  const topUpTooBig = !!pouch.data && topUpTotal > pouch.data.balance
+  const topUpTooBig = !!pouch.data && topUpUsdc > pouch.data.balance
   const pouchLow =
     !!pouch.data &&
     !!ngnPerUsdc &&
@@ -318,8 +325,8 @@ export function SprayView({
           <Eyebrow color={colors.muted}>Top up pouch</Eyebrow>
           <Chips label={formatNaira} onChange={setTopUpNaira} options={AppConfig.pouchChoices} value={topUpNaira} />
           <Text style={theme.muted}>
-            One wallet approval. Your USDC stays in your wallet until you spray; the pouch key can then send up to{' '}
-            {formatUsdc(topUpTotal)} USDC in total.
+            One wallet approval sends {formatUsdc(topUpUsdc)} USDC more into the pouch, {formatUsdc(topUpTotal)} USDC in
+            all. What you don’t spray comes back when you end.
           </Text>
           {wrongWallet && (
             <Notice tone="danger">
@@ -371,7 +378,7 @@ export function SprayView({
           Your pouch didn’t go through, so nothing left your wallet. Tap End spraying, then fill a new pouch.
         </Notice>
       ) : notArmed ? (
-        <Notice tone="danger">This pouch isn’t active on chain. End it to get its fee SOL back.</Notice>
+        <Notice tone="danger">This pouch has no USDC account on chain. End it to get its fee SOL back.</Notice>
       ) : null}
       {message ? <Notice tone="warn">{message}</Notice> : null}
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space.sm }}>

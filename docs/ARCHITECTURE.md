@@ -8,7 +8,7 @@ record of who sprayed what. There is no database.
    │   │                                                   (usd-coin in ngn)
    │   └── each flick: transferChecked + memo, signed by the phone key ──┐
    │                                                                      ▼
-   └─arm once─▶ Guest wallet (Seed Vault / MWA) ──approve──▶ Solana devnet ──logs──▶ Celebrant phone
+   └─arm once─▶ Guest wallet (Seed Vault / MWA) ──fill pouch─▶ Solana devnet ──logs──▶ Celebrant phone
 ```
 
 ## Stack
@@ -35,13 +35,14 @@ derived from the wallet (associated token account), so it is not in the code.
 1. Connect wallet (MWA).
 2. Scan the party code.
 3. Arm: choose a pouch in naira → converted at the current rate → one signed transaction
-   (`approveChecked` to the phone key + 0.002 SOL + memo). Phone key bytes saved in SecureStore.
+   (`transferChecked` of the pouch into the phone key's own USDC account + 0.002 SOL + memo). Phone key
+   bytes saved in SecureStore.
 4. Hold the spray button and flick. Each flick = one note.
-5. End party: the phone key sends its SOL back (signs itself), the key is deleted, Revoke offered
-   (one more wallet signature).
+5. End party: the phone key sends the unsprayed USDC back, closes the pouch account and sends its SOL
+   back (it signs itself, no wallet pop-up), then the key is deleted.
 
-The pouch balance always comes from the chain (`delegate` and `delegatedAmount` on the guest's USDC
-account), never from a local counter.
+The pouch balance always comes from the chain (the balance of the phone key's USDC account), never from a
+local counter.
 
 ## Celebrant mode
 
@@ -62,9 +63,9 @@ minute. The app refreshes the rate every 30 s and refuses to arm with a rate old
 ## One flick, end to end
 
 1. The accelerometer sees a sharp flick while the spray button is held.
-2. Guards: party code scanned, pouch armed, next note fits the allowance, cooldown passed.
+2. Guards: party code scanned, pouch armed, next note fits what is left in the pouch, cooldown passed.
 3. Price: `floor(naira × 10^6 / ngnPerUsdc)` USDC base units.
-4. Build `transferChecked(guestAta → celebrantAta, authority = phone key)` + memo, fee payer = phone key.
+4. Build `transferChecked(pouchAta → celebrantAta, authority = phone key)` + memo, fee payer = phone key.
 5. Send, buzz, show the falling note; mark confirmed or failed.
 6. Celebrant phone sees the memo in its log subscription and adds the naira value.
 
@@ -72,11 +73,11 @@ minute. The app refreshes the rate every 30 s and refuses to arm with a rate old
 
 | Event | What happens |
 | --- | --- |
-| App crashes | Key still in SecureStore; allowance read from chain on relaunch; resume. |
+| App crashes | Key still in SecureStore; pouch balance read from chain on relaunch; resume. |
 | Note sent just before a crash | Recount from the phone key's recent signatures. |
-| Phone dies or is lost | Allowance stays capped, key never left the phone. Revoke from another device. |
-| App uninstalled | SecureStore wiped, key gone, allowance unusable. Revoke later for hygiene. |
-| Guest spends the USDC elsewhere | Next flick fails cleanly with "wallet balance too low". |
+| Phone dies or is lost | The key never left the phone; at most the unsprayed pouch is lost. |
+| App uninstalled | SecureStore wiped, key gone, and the unsprayed pouch with it. The fill screen says to end spraying first. |
+| Guest spends the rest of their wallet | No effect: the pouch already holds its USDC. |
 | Celebrant phone dies | Money still arrives; total rebuilt from chain. |
 
 ## Fees

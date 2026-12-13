@@ -3,13 +3,13 @@ import { MAX_RATE_AGE_MS, NOTE_COOLDOWN_MS, USDC_PEG_TOLERANCE } from './constan
 export type FlickState = {
   /** The guest has scanned a valid party code. */
   partyScanned: boolean;
-  /** The phone key is the delegate on the guest's USDC account and its key is on this phone. */
+  /** The pouch's USDC account exists and its key is on this phone. */
   armed: boolean;
   /** The guest's thumb is on the spray button. */
   holding: boolean;
-  /** delegatedAmount on the guest's USDC account (base units), read from chain. */
+  /** USDC left in the pouch (base units), read from chain: the most it can still send. */
   remainingAllowance: bigint;
-  /** The guest's USDC balance (base units). */
+  /** USDC the account notes come from holds (base units); the pouch's balance. */
   walletBalance: bigint;
   /** Lamports held by the phone key. */
   feeLamports: bigint;

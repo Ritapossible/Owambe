@@ -25,18 +25,24 @@ with test USDC. See [docs/PLAN.md](docs/PLAN.md).
 4. **Guest** (phone B, or a second wallet): scan the code, fill a ₦3,000 pouch with ₦1,000 notes, approve
    once. Hold the spray button and flick (or turn on tap mode). Each note lands on phone A within seconds,
    falls down the screen, and the naira total climbs; **view** opens the transfer in Solana Explorer.
-5. **Watch the guards:** the fourth ₦1,000 note is refused (the pouch is the cap, enforced by the token
-   program); **End spraying** returns the fee SOL and deletes the phone key.
+5. **Watch the guards:** the fourth ₦1,000 note is refused (the pouch is empty, and the token program won't
+   send more than it holds); **End spraying** returns the unsprayed USDC and the fee SOL and deletes the phone
+   key, with no wallet pop-up.
 6. **Then and now** on phone A shows the notes' naira when sprayed against today's CoinGecko rate, with
    the naira's last 24 hours as a chart and the total in dollars.
 
 Already run on devnet, with every transaction linked: [docs/DEVNET-PROOF.md](docs/DEVNET-PROOF.md). By
 script: one guest approval, three notes confirmed in under a second each, the fourth refused at the cap, SOL
-swept back, allowance revoked. **On a phone** (13 December 2026, party "Rita Birthday"): one Phantom approval,
+swept back, allowance revoked (that run used the first pouch design, below). **On a phone** (13 December 2026, party "Rita Birthday"): one Phantom approval,
 then nine ₦1,000 notes tapped in 12 seconds, all confirmed; the celebrant's USDC went from 20 to 26.54
 (guest `72TtxxAAfkGumm18VmtjiR3CxtvPW4GJ8KDdEpxigL9B`).
 
-No phone to hand? `npm install && npm test` runs the whole pouch (approve, notes, cap, sweep, revoke)
+The first pouch was an SPL allowance (`approveChecked`) to the phone key. On a phone, Phantom blocks that
+approval as "allowing this dApp to withdraw funds from your account in the future", behind two "unsafe"
+taps that let the transaction expire. So the pouch now holds the USDC itself; see
+[docs/DECISIONS.md](docs/DECISIONS.md).
+
+No phone to hand? `npm install && npm test` runs the whole pouch (fill, notes, the empty pouch refusing, top-up, end)
 against the real SPL Token program in LiteSVM, and
 `curl https://owambe-proxy.vercel.app/api/rate` shows the live CoinGecko rate the app uses, with its age
 (and `/api/history` the 24-hour chart).
@@ -48,8 +54,8 @@ against the real SPL Token program in LiteSVM, and
    for a code a guest can paste. A party lost to a reinstall can be reopened from its memos on chain.
 2. **Guest** scans the code (or pastes it), picks a pouch (say ₦10,000) and a note size (say ₦1,000), and
    approves **one** transaction. It does three things:
-   - lets a key created on the guest's phone spend **up to the pouch amount, and no more**, from the guest's
-     USDC account (an SPL Token `approveChecked` allowance; the token program enforces the cap),
+   - moves the pouch amount of USDC into a USDC account owned by a key created on the guest's phone (the
+     pouch), so the phone key can send **the pouch and no more**,
    - gives that phone key 0.002 SOL for note fees,
    - creates the celebrant's USDC account if it doesn't exist yet.
 3. The guest **holds the spray button and flicks** the phone (or switches on tap mode). Each flick sends one
@@ -58,14 +64,14 @@ against the real SPL Token program in LiteSVM, and
    five minutes. On the celebrant's phone each note flutters down the screen as it lands, with a buzz, and
    the naira total climbs.
 4. When the pouch runs low, **Top up pouch** adds more with one approval, to the same phone key (the last
-   note takes whatever is left, so a small rate move never strands it). **End spraying** sends every lamport of fee SOL back to the guest and deletes the phone key. Clearing the
-   leftover allowance is one optional extra approval.
+   note takes whatever is left, so a small rate move never strands it). **End spraying** needs no wallet:
+   the phone key sends the unsprayed USDC back to the guest, closes the pouch account (its rent goes back
+   too), returns every lamport of fee SOL, and is deleted.
 
-The guest's USDC stays in their wallet until a note is sent. The most the phone key could ever move is the
-pouch amount: the token program enforces that cap. The chain does not pin where notes go (an SPL allowance
-limits the amount, not the recipient); the app is what sends notes only to the celebrant you scanned. The key
-lives only in the phone's secure storage and is deleted at the end. Arming reads your USDC account first and
-says so if it would replace an approval you already gave, and refuses a naira rate older than five minutes.
+The most the phone key can ever move is what is in the pouch: it can't touch the guest's wallet. The chain
+does not pin where notes go; the app is what sends notes only to the celebrant you scanned. The key lives
+only in the phone's secure storage, so **end spraying before uninstalling Owambe**: uninstalling deletes the
+key, and with it whatever is still in the pouch. Filling refuses a naira rate older than five minutes.
 
 ## How CoinGecko API is used
 
@@ -170,10 +176,9 @@ Using Phantom (or Solflare, Backpack) instead of the Seeker wallet:
   carries its own compute limit and price, so the wallet has no fee to estimate (Phantom's devnet fee
   estimate often fails with "Couldn't fetch network fee"). See
   [app/utils/wallet-connect.ts](app/utils/wallet-connect.ts).
-- The connect button is drawn by Owambe (the SDK's Compose button crashes the new React Native renderer),
-  and the SDK's own pop-up cards are switched off with a one-line patch
-  ([app/patches/](app/patches/)): they name the "Seeker Wallet" on every phone, and Owambe shows its own
-  messages.
+- The connect button is drawn by Owambe (the SDK's Compose button crashes the new React Native renderer);
+  everything behind it is the Seeker Connect SDK, including its own Seeker Connect cards while the wallet
+  works.
 
 Test money: devnet USDC from [Circle's faucet](https://faucet.circle.com) (mint
 `4zMMC9srt5Ri5X14GAgXhaHii3GnPAEERYPJgZJDncDU`) and a little devnet SOL for fees.

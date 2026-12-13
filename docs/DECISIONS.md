@@ -2,9 +2,31 @@
 
 Confirmed by Rita on 11 December 2026.
 
-## 1. The pouch is a capped allowance, not a funded key
+## 1. The pouch is a funded key (changed 13 December 2026)
 
-The guest signs **one** transaction through Mobile Wallet Adapter (Seed Vault on a Seeker):
+**Now.** The guest signs **one** transaction through Seeker Connect / Mobile Wallet Adapter:
+
+1. Create the phone key's own USDC account (the pouch) and the celebrant's, if missing.
+2. `transferChecked` the pouch amount from the guest's USDC account into the pouch.
+3. `transfer` 0.002 SOL to the phone key for note fees, and a memo naming the party.
+
+Each note is a `transferChecked` from the pouch, signed by the phone key. *End spraying* is signed by the
+phone key alone: the unsprayed USDC goes back, the pouch account is closed (rent back to the guest), and the
+fee SOL is swept. No wallet pop-up, and nothing to revoke. A top-up is one more transfer into the same pouch.
+
+**Why it changed.** The first design (below) was an SPL allowance. On a real phone Phantom blocks
+`approveChecked` as "allowing this dApp to withdraw funds from your account in the future", and only lets it
+through after "Proceed anyway (unsafe)" and "Yes, confirm (unsafe)". Those extra screens took long enough
+for the transaction's blockhash to expire, so filling a pouch failed, and the leftover revoke hit Phantom's
+"Couldn't fetch network fee". A pouch that holds the USDC is a plain transfer every wallet shows calmly.
+
+**Trade-off.** The USDC leaves the guest's wallet when the pouch is filled, not note by note. If the app is
+uninstalled before *End spraying*, the key and whatever is still in the pouch are lost; the fill screen says
+so. The phone key still can't touch the guest's wallet, and the most at risk is the pouch.
+
+### The first design: a capped allowance (11 to 13 December)
+
+The guest signed **one** transaction:
 
 1. `approveChecked` on the guest's USDC account: delegate = a keypair generated on the phone,
    amount = the pouch (for example ₦20,000 converted at the current rate).
@@ -26,7 +48,7 @@ Options rejected:
 
 | Option | Why not |
 | --- | --- |
-| A. Move the USDC to a phone key | If the key is lost (phone dies, app uninstalled) the unspent USDC is stuck. Kept as a fallback for a wallet that refuses approvals. |
+| A. Move the USDC to a phone key | If the key is lost (phone dies, app uninstalled) the unspent USDC is stuck. Kept as a fallback for a wallet that refuses approvals. (Chosen on 13 December: Phantom refuses approvals.) |
 | C. Escrow or session-key program | Three days or more of new on-chain code and review; not possible by 15 Dec. |
 
 Known limits: one delegate per token account, so arming replaces any existing approval (the arming

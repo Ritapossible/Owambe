@@ -31,7 +31,8 @@ export type SprayerInputs = {
   signer: TransactionSigner
   partyId: string
   sprayerName?: string
-  guestAta: Address
+  /** The pouch's own USDC account, owned by the pouch key: every note comes from it. */
+  pouchAta: Address
   celebrantAta: Address
   mint: Address
   noteNaira: number
@@ -59,7 +60,7 @@ const FEE_PER_NOTE = 5_000n
 
 /**
  * Sends notes signed by the pouch key. Every note is checked against the guards with the notes still
- * in flight taken off the allowance, so fast flicking can never queue more than the pouch holds.
+ * in flight taken off what is left in the pouch, so fast flicking can never queue more than the pouch holds.
  */
 export class Sprayer {
   private lifetime: { value: Lifetime; at: number } | null = null
@@ -130,7 +131,7 @@ export class Sprayer {
       const { signature, wire } = await signLocally(
         noteInstructions({
           phoneKey: this.inputs.signer,
-          guestAta: this.inputs.guestAta,
+          pouchAta: this.inputs.pouchAta,
           celebrantAta: this.inputs.celebrantAta,
           mint: this.inputs.mint,
           amount,

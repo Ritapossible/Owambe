@@ -1,34 +1,43 @@
 import { useQuery } from '@tanstack/react-query'
 import { Address, getBase64Encoder } from '@solana/kit'
-import { readPouch, remainingFor } from '@owambe/core'
+import { readPouch } from '@owambe/core'
 import { useSeekerWallet } from '@/components/seeker-wallet-provider'
 
 export type PouchState = {
-  /** USDC the guest's wallet holds (base units). */
+  /** USDC the guest's own wallet holds (base units): what a top-up can draw on. */
   balance: bigint
-  /** What the pouch key may still send; 0 when it is no longer the delegate. */
+  /** USDC in the pouch (base units): the most the pouch key can still send. */
   remaining: bigint
-  /** The pouch key is the account's delegate right now. */
+  /** The pouch's USDC account exists. */
   armed: boolean
   /** Lamports the pouch key holds for fees. */
   feeLamports: bigint
 }
 
-/** Reads the pouch from the chain: the guest's USDC account and the pouch key's SOL. */
-export function usePouch({ guestAta, phoneKey, live }: { guestAta?: Address; phoneKey?: Address; live: boolean }) {
+/** Reads the pouch from the chain: its own USDC account, the guest's USDC account and the pouch key's SOL. */
+export function usePouch({
+  guestAta,
+  pouchAta,
+  phoneKey,
+  live,
+}: {
+  guestAta?: Address
+  pouchAta?: Address
+  phoneKey?: Address
+  live: boolean
+}) {
   const { chain, client } = useSeekerWallet()
   return useQuery({
-    enabled: !!guestAta && !!phoneKey,
-    queryKey: ['pouch', chain, guestAta, phoneKey],
+    enabled: !!guestAta && !!pouchAta && !!phoneKey,
+    queryKey: ['pouch', chain, guestAta, pouchAta, phoneKey],
     queryFn: async (): Promise<PouchState> => {
-      const [account, lamports] = await Promise.all([
+      const [pouch, guest, lamports] = await Promise.all([
+        client.rpc.getAccountInfo(pouchAta!, { commitment: 'confirmed', encoding: 'base64' }).send(),
         client.rpc.getAccountInfo(guestAta!, { commitment: 'confirmed', encoding: 'base64' }).send(),
         client.rpc.getBalance(phoneKey!, { commitment: 'confirmed' }).send(),
       ])
-      if (!account.value) return { balance: 0n, remaining: 0n, armed: false, feeLamports: lamports.value }
-      const pouch = readPouch(getBase64Encoder().encode(account.value.data[0]))
-      const remaining = remainingFor(pouch, phoneKey!)
-      return { balance: pouch.balance, remaining, armed: pouch.delegate === phoneKey, feeLamports: lamports.value }
+      const read = (a: typeof pouch) => (a.value ? readPouch(getBase64Encoder().encode(a.value.data[0])).balance : 0n)
+      return { balance: read(guest), remaining: read(pouch), armed: !!pouch.value, feeLamports: lamports.value }
     },
     refetchInterval: live ? 4_000 : false,
   })

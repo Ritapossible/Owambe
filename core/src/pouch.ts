@@ -2,7 +2,7 @@ import type { Address, ReadonlyUint8Array } from '@solana/kit';
 import { getTokenDecoder } from '@solana-program/token';
 
 export type PouchOnChain = {
-  /** The guest's USDC balance. */
+  /** The account's USDC balance. */
   balance: bigint;
   /** The current delegate, if any. */
   delegate: Address | null;
@@ -10,7 +10,7 @@ export type PouchOnChain = {
   delegatedAmount: bigint;
 };
 
-/** Reads the pouch from the guest's USDC token account data. The chain is the source of truth. */
+/** Reads a USDC token account (the pouch's or the guest's). The chain is the source of truth. */
 export function readPouch(tokenAccountData: ReadonlyUint8Array): PouchOnChain {
   const acct = getTokenDecoder().decode(tokenAccountData);
   return {

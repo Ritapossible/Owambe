@@ -5,7 +5,7 @@ import { getTransferSolInstruction } from '@solana-program/system';
 import {
   TOKEN_PROGRAM_ADDRESS,
   findAssociatedTokenPda,
-  getApproveCheckedInstruction,
+  getCloseAccountInstruction,
   getCreateAssociatedTokenIdempotentInstruction,
   getRevokeInstruction,
   getTransferCheckedInstruction,
@@ -42,14 +42,18 @@ export function partySetupInstructions(p: {
 }
 
 /**
- * Guest: arm the pouch in ONE wallet signature.
- * - approve the phone key as delegate for exactly `amount` (the cap, enforced by the token program)
- * - send the phone key SOL for flick fees
+ * Guest: fill the pouch in ONE wallet signature. Also used to top it up.
+ * - opens the pouch's own USDC account, owned by the key on the guest's phone (idempotent)
+ * - sends `amount` USDC into it from the guest's USDC account: a plain transfer, so wallets show an
+ *   ordinary send (an SPL approval to an unknown delegate is what Phantom blocks as unsafe)
+ * - sends the pouch key SOL for note fees (none on a top-up that still has enough)
  * - memo naming the party
+ * The pouch holds exactly what was sent, so it can never send more than that.
  */
-export function armPouchInstructions(p: {
+export function fillPouchInstructions(p: {
   guest: TransactionSigner;
   guestAta: Address;
+  pouchAta: Address;
   mint: Address;
   phoneKey: Address;
   amount: bigint;
@@ -59,15 +63,15 @@ export function armPouchInstructions(p: {
 }): Instruction[] {
   if (p.amount <= 0n) throw new Error('Pouch amount must be positive');
   return [
-    getApproveCheckedInstruction({
+    getCreateAssociatedTokenIdempotentInstruction({ payer: p.guest, ata: p.pouchAta, owner: p.phoneKey, mint: p.mint }),
+    getTransferCheckedInstruction({
       source: p.guestAta,
       mint: p.mint,
-      delegate: p.phoneKey,
-      owner: p.guest,
+      destination: p.pouchAta,
+      authority: p.guest,
       amount: p.amount,
       decimals: p.decimals ?? USDC_DECIMALS,
     }),
-    // A top-up with enough fee SOL already on the pouch key sends none.
     ...(p.feeLamports > 0n
       ? [getTransferSolInstruction({ source: p.guest, destination: p.phoneKey, amount: p.feeLamports })]
       : []),
@@ -75,10 +79,10 @@ export function armPouchInstructions(p: {
   ];
 }
 
-/** Guest: one note, signed by the phone key as delegate (and fee payer). No wallet prompt. */
+/** Guest: one note from the pouch, signed by the pouch key alone (it also pays the fee). No wallet prompt. */
 export function noteInstructions(p: {
   phoneKey: TransactionSigner;
-  guestAta: Address;
+  pouchAta: Address;
   celebrantAta: Address;
   mint: Address;
   amount: bigint;
@@ -87,7 +91,7 @@ export function noteInstructions(p: {
 }): Instruction[] {
   return [
     getTransferCheckedInstruction({
-      source: p.guestAta,
+      source: p.pouchAta,
       mint: p.mint,
       destination: p.celebrantAta,
       authority: p.phoneKey,
@@ -95,6 +99,43 @@ export function noteInstructions(p: {
       decimals: p.decimals ?? USDC_DECIMALS,
     }),
     memoIx(p.memo),
+  ];
+}
+
+/**
+ * Guest, end of party, signed by the pouch key alone (no wallet prompt): whatever USDC is left goes back
+ * to the guest, the pouch's USDC account is closed with its rent going to the guest, and every lamport
+ * the key holds goes back too, less its own fee. Afterwards the key holds nothing and is deleted.
+ */
+export function emptyPouchInstructions(p: {
+  phoneKey: TransactionSigner;
+  pouchAta: Address;
+  /** false when the pouch's USDC account doesn't exist (nothing to return or close). */
+  pouchAtaExists: boolean;
+  usdcLeft: bigint;
+  guest: Address;
+  guestAta: Address;
+  mint: Address;
+  phoneKeyLamports: bigint;
+  decimals?: number;
+}): Instruction[] {
+  const solBack = p.phoneKeyLamports - LAMPORTS_PER_SIGNATURE;
+  if (!p.pouchAtaExists && solBack <= 0n) return [];
+  return [
+    ...(p.pouchAtaExists && p.usdcLeft > 0n
+      ? [
+          getTransferCheckedInstruction({
+            source: p.pouchAta,
+            mint: p.mint,
+            destination: p.guestAta,
+            authority: p.phoneKey,
+            amount: p.usdcLeft,
+            decimals: p.decimals ?? USDC_DECIMALS,
+          }),
+        ]
+      : []),
+    ...(p.pouchAtaExists ? [getCloseAccountInstruction({ account: p.pouchAta, destination: p.guest, owner: p.phoneKey })] : []),
+    ...(solBack > 0n ? [getTransferSolInstruction({ source: p.phoneKey, destination: p.guest, amount: solBack })] : []),
   ];
 }
 

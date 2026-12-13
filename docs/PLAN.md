@@ -5,6 +5,7 @@ Submit by **Tuesday 15 December, 17:00 UTC (18:00 Lagos)**; hard deadline 23:59 
 ## Friday 11 December: prove the hard parts
 
 - [x] Allowance proof: approve a delegate, send notes as the delegate, a note over the cap is refused, sweep SOL, revoke (`core/` tests in LiteSVM pass; `scripts/devnet-allowance.ts` passed on devnet 12 Dec, see [DEVNET-PROOF.md](DEVNET-PROOF.md))
+- [x] 13 Dec: pouch redesigned as a funded phone-key USDC account (Phantom blocks approvals); end needs no wallet
 - [ ] Scaffold the app from the template (done 11 Dec); development build; connect and sign with the Fake Wallet on an emulator (needs the Android SDK)
 - [ ] Rate proxy deployed to Vercel with the CoinGecko key in its environment; `/api/rate` answers
 - [x] Celebrant mode: name the party, create the USDC account, show the party code (built and tested; not yet run on a phone)
@@ -18,7 +19,7 @@ Submit by **Tuesday 15 December, 17:00 UTC (18:00 Lagos)**; hard deadline 23:59 
 ## Sunday 13 December: the other phone and the safety net
 
 - [x] Celebrant live total by polling the chain every 3 s, rebuilt on relaunch (no websocket; public devnet sockets drop)
-- [x] End party: sweep SOL, delete the key, offer Revoke
+- [x] End party: send back unsprayed USDC and SOL, close the pouch, delete the key
 - [x] Crash recovery: kill the app mid-party and resume from the chain (guest and celebrant relaunch tests; not yet tried on a phone)
 - [ ] Full two-phone run on devnet
 

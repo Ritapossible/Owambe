@@ -12,6 +12,7 @@ import {
   nairaToUsdcBaseUnits,
   PartyCode,
   readPouch,
+  TOKEN_ACCOUNT_RENT_LAMPORTS,
   usdcOnPeg,
 } from '@owambe/core'
 import { useSeekerWallet } from '@/components/seeker-wallet-provider'
@@ -30,15 +31,19 @@ import { armInstructions, sendAndConfirmWithWallet } from './pouch-actions'
 
 const HOME_CHOICES = ['ngn', ...(Object.keys(HOME_CURRENCIES) as HomeCurrency[])] as const
 
-/** Rent for a USDC account, paid by the guest when the celebrant has none yet. */
-const TOKEN_ACCOUNT_RENT_LAMPORTS = 2_039_280n
 /** Headroom for the transaction fee and priority fee. */
 const FEE_HEADROOM_LAMPORTS = 100_000n
 
-/** Devnet SOL the guest's wallet needs to fill a pouch: the note-fee fund, maybe the celebrant's USDC account, and fees. */
+/**
+ * Devnet SOL the guest's wallet needs to fill a pouch: the note-fee fund, the pouch's own USDC account (its rent
+ * comes back when the pouch is emptied), maybe the celebrant's USDC account, and fees.
+ */
 export function solNeededToArm(celebrantHasUsdcAccount: boolean): bigint {
   return (
-    DEFAULT_FEE_FUND_LAMPORTS + (celebrantHasUsdcAccount ? 0n : TOKEN_ACCOUNT_RENT_LAMPORTS) + FEE_HEADROOM_LAMPORTS
+    DEFAULT_FEE_FUND_LAMPORTS +
+    TOKEN_ACCOUNT_RENT_LAMPORTS +
+    (celebrantHasUsdcAccount ? 0n : TOKEN_ACCOUNT_RENT_LAMPORTS) +
+    FEE_HEADROOM_LAMPORTS
   )
 }
 
@@ -79,7 +84,7 @@ export function ArmForm({
     ]).then(([guest, celebrant]) => setAtas({ guest, celebrant }))
   }, [account, party.to])
 
-  // The guest's USDC account: its balance, and any approval it already gives (arming replaces it).
+  // The guest's USDC balance.
   const usdcAccount = useQuery({
     enabled: !!atas,
     queryKey: ['usdc-account', chain, atas?.guest],
@@ -106,7 +111,6 @@ export function ArmForm({
   })
   const tooLittleSol = !!sol.data && sol.data.lamports < sol.data.needed
   const balance = usdcAccount.data?.balance
-  const oldDelegate = usdcAccount.data?.delegatedAmount ? usdcAccount.data.delegate : null
 
   // Same rule as a flick: no pouch sized with a rate older than five minutes.
   const rateFresh = rateAgeMs(rate.data, now) <= MAX_RATE_AGE_MS
@@ -141,9 +145,11 @@ export function ArmForm({
     await saveGuestSession(session)
     let askedWallet = false
     try {
+      const pouchAta = await findUsdcAccount(signer.address, AppConfig.usdcMint)
       const { instructions } = armInstructions({
         guest: account.address,
         guestAta: atas.guest,
+        pouchAta,
         celebrant: party.to,
         celebrantAta: atas.celebrant,
         mint: AppConfig.usdcMint,
@@ -260,16 +266,13 @@ export function ArmForm({
           {ellipsify(account!.address, 4)}, then come back.
         </Notice>
       )}
-      {oldDelegate && (
-        <Notice testID="replaces-approval" tone="warn">
-          Your USDC account already lets {ellipsify(oldDelegate, 4)} spend{' '}
-          {formatUsdc(usdcAccount.data!.delegatedAmount)} USDC. Filling this pouch replaces that approval.
-        </Notice>
-      )}
       <Notice>
-        One wallet approval. Your USDC stays in your wallet until you flick. Solana’s token program stops a key on this
-        phone from sending more than {pouchUsdc > 0n ? `${formatUsdc(pouchUsdc)} USDC` : 'the pouch'} in total; the app
-        is what sends each note to this celebrant. Plus 0.002 SOL for note fees, which comes back when you end.
+        One wallet approval sends {pouchUsdc > 0n ? `${formatUsdc(pouchUsdc)} USDC` : 'the pouch'} into a pouch on this
+        phone, plus 0.002 SOL for note fees. Each note then goes to this celebrant with no more pop-ups. End spraying
+        sends back what you didn’t spray and the fee SOL.
+      </Notice>
+      <Notice tone="warn">
+        Don’t uninstall Owambe before you end spraying: the pouch key lives only on this phone.
       </Notice>
       <ErrorText error={error} />
       <Button kind="quiet" onPress={onCancel} title="Scan a different code" />

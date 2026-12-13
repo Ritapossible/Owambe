@@ -27,7 +27,7 @@ async function make(over: Partial<SprayerRpc> = {}, noteNo = 0) {
       signer: await generateKeyPairSigner(),
       partyId: 'Ab3dEf7h',
       sprayerName: 'Tolu',
-      guestAta: GUEST_ATA as never,
+      pouchAta: GUEST_ATA as never,
       celebrantAta: CELEBRANT_ATA as never,
       mint: DEVNET_USDC_MINT,
       noteNaira: 1000,

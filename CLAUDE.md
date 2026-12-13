@@ -10,13 +10,14 @@ Read `docs/PLAN.md` (schedule and scope), `docs/ARCHITECTURE.md` (how it fits) a
 
 ## Hard rules
 
-- **No server ever holds money or keys.** The guest's USDC stays in the guest's own token account.
-  The pouch is an SPL Token `approve` (capped allowance) to a keypair generated on the guest's phone.
+- **No server ever holds money or keys.** The pouch is a USDC account owned by a keypair generated on
+  the guest's phone; the guest's one approval moves the pouch amount into it, and *End spraying* sends what
+  is left straight back. (Until 13 Dec 2026 it was an SPL `approve`; Phantom blocks those, see docs/DECISIONS.md.)
 - **The CoinGecko key never ships in the APK and is never committed.** Only `proxy/` reads it, from
   the environment. `.env.example` files carry placeholders only. Leaked keys disqualify the entry.
 - **CoinGecko attribution** ("Data by CoinGecko") wherever a CoinGecko number is shown.
 - **Flicks do nothing** until the celebrant's party code is scanned, while the spray button is not held,
-  or when the next note would exceed the remaining allowance.
+  or when the next note would exceed what is left in the pouch.
 - **Every note carries a unique memo** (`owambe:1:n:<partyId>:<noteNo>:<naira>:<rate>[:<name>]`, see `core/src/memo.ts`), otherwise two
   identical notes in one blockhash window are dropped as duplicates.
 - **Prices round down** to USDC base units (6 decimals). Never over-send.
@@ -34,10 +35,10 @@ Read `docs/PLAN.md` (schedule and scope), `docs/ARCHITECTURE.md` (how it fits) a
 | `core/` | Pure TypeScript: pricing, memo, pouch and note transaction builders, on-phone signing, celebrant feed reader, flick detector. Shared by app, scripts and tests. |
 | `proxy/` | Vercel function `GET /api/rate` → `{ ngnPerUsdc, updatedAt, fetchedAt, ageMs, stale, source, attribution }`, 30 s cache. |
 | `proxy/public/` | The Owambe home page and logo, served as static files by the same Vercel project. No build step. |
-| `scripts/` | `devnet-allowance.ts`: proves approve → notes → cap → sweep → revoke on devnet. |
+| `scripts/` | `devnet-allowance.ts`: proves fill pouch → notes → empty pouch refuses → end (USDC and SOL back) on devnet. |
 | `app/` | Expo app from the Solana Mobile `expo-kit-minimal` template. Its own npm project (not a workspace); imports `@owambe/core` via `file:../core`, and `metro.config.js` resolves core's packages from `app/node_modules`. |
 | `app/features/host/` | Celebrant: start party (one approval), QR code, live total read from chain, top sprayers. |
-| `app/features/guest/` | Guest: scan or paste code, fill pouch (one approval), spray by flick or tap with the pouch key, end (sweep SOL back, delete key, optional revoke). `sprayer.ts` enforces the guards with in-flight notes counted. |
+| `app/features/guest/` | Guest: scan or paste code, fill pouch (one approval), spray by flick or tap with the pouch key, end (unsprayed USDC and fee SOL back with no wallet pop-up, delete key). `sprayer.ts` enforces the guards with in-flight notes counted. |
 | `app/features/rate/` | CoinGecko rate via the proxy, with attribution shown wherever a naira price appears. |
 | `docs/` | Plan, architecture, decisions. |
 

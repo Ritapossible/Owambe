@@ -17,6 +17,8 @@ export const SPL_MEMO_PROGRAM_ADDRESS = address('MemoSq4gqABAXKb96qnH8TysNcWxMyW
 export const DEFAULT_NOTE_NAIRA = 1_000;
 /** SOL sent to the phone key at arming to pay flick fees (0.002 SOL). */
 export const DEFAULT_FEE_FUND_LAMPORTS = 2_000_000n;
+/** Rent for one USDC (SPL token) account: the pouch's own, and the celebrant's if it is missing. */
+export const TOKEN_ACCOUNT_RENT_LAMPORTS = 2_039_280n;
 /** Base fee per signature on Solana. */
 export const LAMPORTS_PER_SIGNATURE = 5_000n;
 /** Refuse to arm or flick with a rate older than this. */
