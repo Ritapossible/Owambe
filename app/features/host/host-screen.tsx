@@ -67,6 +67,7 @@ export function HostScreen() {
     notes,
     totals,
     error: feedError,
+    catchingUp,
   } = usePartyFeed({
     celebrantAta: party ? celebrantAta : undefined,
     partyId: party?.partyId,
@@ -284,7 +285,16 @@ export function HostScreen() {
         </Text>
         <Divider />
         <RateLine />
-        {feedError ? <Notice tone="warn">Can’t reach Solana devnet. Retrying…</Notice> : null}
+        {catchingUp ? (
+          <Text style={theme.muted} testID="feed-catching-up">
+            {`Reading notes from Solana… ${catchingUp.done} of ${catchingUp.total}`}
+          </Text>
+        ) : null}
+        {feedError ? (
+          <Notice tone="warn">
+            {`Can’t reach Solana devnet. Retrying…${feedDetail(feedError) ? `\n${feedDetail(feedError)}` : ''}`}
+          </Notice>
+        ) : null}
       </Card>
 
       {summary ? <ThenAndNowCard summary={summary} /> : null}
@@ -379,6 +389,14 @@ function ThenAndNowCard({ summary }: { summary: NonNullable<ReturnType<typeof th
       <RateLine />
     </Card>
   )
+}
+
+/** A short line under the retry notice saying what actually went wrong, so a stuck feed can be told apart. */
+function feedDetail(error: unknown): string {
+  let e: unknown = error
+  for (let i = 0; i < 3 && e instanceof Error && e.cause; i++) e = e.cause
+  const text = e instanceof Error ? e.message : typeof e === 'string' ? e : ''
+  return text.slice(0, 140)
 }
 
 /** " (about $12.40)": the USDC at CoinGecko's dollar price for it, when the rate service sent one. */

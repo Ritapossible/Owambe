@@ -93,4 +93,30 @@ describe('readInOrder', () => {
     expect(await readInOrder(rows(2), async () => null)).toEqual({ items: [], newest: 'sig1' })
     expect(await readInOrder(rows(2), async () => NOT_YET)).toEqual({ items: [], newest: undefined })
   })
+
+  it('hands each item over as it is read and reports progress', async () => {
+    const got: string[] = []
+    const progress: string[] = []
+    await readInOrder(rows(3), async (r) => (r.signature === 'sig1' ? null : r.signature), {
+      onItem: (item) => got.push(item),
+      onProgress: (done, total) => progress.push(`${done}/${total}`),
+    })
+    expect(got).toEqual(['sig0', 'sig2'])
+    expect(progress).toEqual(['1/3', '2/3', '3/3'])
+  })
+
+  it('has already handed over what it read when a later read fails', async () => {
+    const got: string[] = []
+    const result = await readInOrder(
+      rows(3),
+      async (r) => {
+        if (got.length === 1) throw new Error('429')
+        return r.signature
+      },
+      { onItem: (item) => got.push(item) },
+    )
+    expect(got).toHaveLength(1)
+    expect(result.items).toEqual(got)
+    expect(result.error).toBeInstanceOf(Error)
+  })
 })

@@ -30,6 +30,8 @@ export function usePartyFeed({
   const { client } = useSeekerWallet()
   const [notes, setNotes] = useState<ReceivedNote[]>([])
   const [error, setError] = useState<unknown>(null)
+  /** Rows still to read in the current catch-up, so the screen can say it is reading. */
+  const [catchingUp, setCatchingUp] = useState<{ done: number; total: number } | null>(null)
   const newest = useRef<Signature | undefined>(undefined)
 
   useEffect(() => {
@@ -37,6 +39,7 @@ export function usePartyFeed({
     let cancelled = false
     newest.current = undefined
     setNotes([])
+    setCatchingUp(null)
 
     let running = false
     const since = startedAt ? Math.floor(startedAt / 1000) - 120 : 0
@@ -53,11 +56,7 @@ export function usePartyFeed({
         if (cancelled || sigs.length === 0) return
         // Oldest first, so the ticker reads in order. A transaction RPC can't serve yet stops the
         // pass there, and it is read again on the next poll rather than lost.
-        const {
-          items: found,
-          newest: done,
-          error: readError,
-        } = await readInOrder(
+        const { newest: done, error: readError } = await readInOrder(
           sigs,
           async (s) => {
             if (s.err) return null
@@ -76,10 +75,21 @@ export function usePartyFeed({
               partyId: partyId!,
             })
           },
-          { pauseMs: READ_PAUSE_MS },
+          {
+            pauseMs: READ_PAUSE_MS,
+            // Each note goes on screen as soon as it is read: a long catch-up on a slow phone network
+            // raises the total note by note instead of all at once at the end.
+            onItem: (note) => {
+              if (!cancelled)
+                setNotes((prev) => (prev.some((n) => n.signature === note.signature) ? prev : [...prev, note]))
+            },
+            onProgress: (doneCount, total) => {
+              if (!cancelled && total > 3) setCatchingUp(doneCount < total ? { done: doneCount, total } : null)
+            },
+          },
         )
         if (done) newest.current = done
-        if (!cancelled && found.length) setNotes((prev) => [...prev, ...found])
+        if (!cancelled) setCatchingUp(null)
         // Progress means the connection works; only a pass that read nothing counts as an error.
         if (!cancelled) setError(readError && !done ? readError : null)
       } catch (e) {
@@ -99,5 +109,5 @@ export function usePartyFeed({
 
   // Re-priced whenever the celebrant's rate updates, so a faked memo rate never reaches the total.
   const priced = useMemo(() => priceNotes(notes, referenceRate), [notes, referenceRate])
-  return { notes: priced, totals: summariseParty(priced), error }
+  return { notes: priced, totals: summariseParty(priced), error, catchingUp }
 }
