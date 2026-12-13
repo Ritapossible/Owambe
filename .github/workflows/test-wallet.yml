@@ -1,0 +1,50 @@
+# Builds Solana Mobile's Mock MWA Wallet (https://github.com/solana-mobile/mock-mwa-wallet, Apache-2.0)
+# and publishes it as a download, for testing Owambe on devnet without Phantom's slow fee check.
+# It is a testing wallet only: a fresh random key on each install, never real funds.
+name: Test wallet
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/test-wallet.yml']
+
+permissions:
+  # contents: write only to publish the APK on its own pre-release, which never becomes "latest",
+  # so https://github.com/Ritapossible/Owambe/releases/latest/download/owambe.apk is untouched.
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - name: Check out Mock MWA Wallet at a pinned commit
+        run: |
+          git clone https://github.com/solana-mobile/mock-mwa-wallet.git mmw
+          git -C mmw checkout d444aff0c72dadd0f5c442ea2bc3559b62916e01
+          # The build reads local.properties; no key and no API key, so the wallet makes its own key.
+          echo "sdk.dir=$ANDROID_HOME" > mmw/local.properties
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+      - name: Build the APK
+        working-directory: mmw
+        run: ./gradlew --no-daemon :app:assembleDebug
+      - name: Publish it as the "test-wallet" pre-release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cp "$(ls mmw/app/build/outputs/apk/debug/*.apk | head -1)" mock-mwa-wallet.apk
+          cat > notes.md <<'NOTES'
+          Solana Mobile's Mock MWA Wallet, built unchanged from https://github.com/solana-mobile/mock-mwa-wallet
+          (commit d444aff). A testing wallet for devnet only: it approves in a bottom sheet over Owambe, so
+          there is no app switch and no fee lookup. Each install makes a new random key. Never use real funds.
+
+          Owambe itself is at https://github.com/Ritapossible/Owambe/releases/latest/download/owambe.apk
+          NOTES
+          gh release delete test-wallet --repo "$GITHUB_REPOSITORY" --cleanup-tag --yes || true
+          gh release create test-wallet mock-mwa-wallet.apk --repo "$GITHUB_REPOSITORY" \
+            --title "Test wallet for devnet (Mock MWA Wallet)" --notes-file notes.md \
+            --prerelease --latest=false --target "$GITHUB_SHA"
