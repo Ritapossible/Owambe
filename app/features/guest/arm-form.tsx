@@ -273,8 +273,9 @@ export function ArmForm({
         sends back what you didn’t spray and the fee SOL.
       </Notice>
       <Notice testID="phantom-tip">
-        Phantom may show a red fee warning and call the token “Unknown”: that is devnet USDC, and the fee is about
-        0.000006 SOL. Tap Confirm within a minute.
+        Phantom may show a red fee warning and call the token “Unknown”: that is devnet USDC. Its SOL line is a few
+        thousandths of SOL, mostly the pouch’s note-fee fund, which comes back when you end; the network fee itself is
+        about 0.000006 SOL. Tap Confirm within a minute.
       </Notice>
       <Notice tone="warn">
         Don’t uninstall Owambe before you end spraying: the pouch key lives only on this phone.
