@@ -3,15 +3,20 @@
 Spray your celebrant the way you always have, with a flick, in USDC.
 
 At a Nigerian party (an *owambe*), guests "spray" the celebrant with naira notes on the dance floor. Owambe
-keeps the gesture and moves the money on chain: a guest fills a capped **spray pouch** with one wallet
-approval, and after that every flick of the phone sends one naira-priced note of USDC straight from the
-guest's own wallet to the celebrant's. The celebrant's phone shows the total climbing as notes land.
+keeps the gesture and moves the money on chain: a guest fills a **spray pouch** on their phone with one
+wallet approval, and after that every flick of the phone sends one naira-priced note of USDC from the pouch
+to the celebrant's wallet, with no more pop-ups. The celebrant's phone shows the total climbing as notes land.
+*End spraying* sends whatever is left in the pouch straight back to the guest.
 
 The guest pays from their own Solana wallet, each note is priced with CoinGecko at that moment, and the
 celebrant receives USDC directly. There is no card, no app balance and no planner or server holding the money.
 
-**Status:** in development for the Long Tail hackathon, Seeker Mobile Apps track. Runs on Solana **devnet**
-with test USDC. See [docs/PLAN.md](docs/PLAN.md).
+**Entry** for the Long Tail hackathon (CoinGecko API × Superteam Earn), **Seeker Mobile Apps track**. Runs
+on Solana **devnet** with test USDC. Native Android (Expo / React Native), wallets through **Solana Mobile
+Seeker Connect**, prices from the **CoinGecko API** through our own proxy.
+
+**Demo video:** _link added at submission_ · **APK:**
+https://github.com/Ritapossible/Owambe/releases/latest/download/owambe.apk
 
 ## For judges: check it in 5 minutes
 
@@ -19,7 +24,10 @@ with test USDC. See [docs/PLAN.md](docs/PLAN.md).
    phone (debug-signed, so Android may ask before installing).
 2. **Wallet on devnet:** Phantom with Testnet Mode on and **Solana Devnet** picked (or Solflare on
    devnet). Fund it with a little devnet SOL (https://faucet.solana.com) and a few devnet USDC
-   (https://faucet.circle.com, Solana Devnet).
+   (https://faucet.circle.com, Solana Devnet). Phantom is slow on devnet (it can't estimate fees there);
+   for the quickest run use Solana Mobile's **Mock MWA Wallet** for the guest:
+   https://github.com/Ritapossible/Owambe/releases/download/test-wallet/mock-mwa-wallet.apk (open it, tap
+   **Authenticate**, connect from Owambe, then fund the address Owambe shows).
 3. **Celebrant** (phone A): open Owambe, connect a wallet, **Start the party** (no approval needed: the first
    guest's pouch opens the celebrant's USDC account). A party QR appears.
 4. **Guest** (phone B, or a second wallet): scan the code, fill a ₦3,000 pouch with ₦1,000 notes, approve
@@ -35,7 +43,9 @@ Already run on devnet, with every transaction linked: [docs/DEVNET-PROOF.md](doc
 script: one guest approval, three notes confirmed in under a second each, the fourth refused at the cap, SOL
 swept back, allowance revoked (that run used the first pouch design, below). **On a phone** (13 December 2026, party "Rita Birthday"): one Phantom approval,
 then nine ₦1,000 notes tapped in 12 seconds, all confirmed; the celebrant's USDC went from 20 to 26.54
-(guest `72TtxxAAfkGumm18VmtjiR3CxtvPW4GJ8KDdEpxigL9B`).
+(guest `72TtxxAAfkGumm18VmtjiR3CxtvPW4GJ8KDdEpxigL9B`). **With the pouch that holds its USDC** (13–14
+December, party "Birthday Cruise"): fill, 12 notes, a top-up, then a second guest's 10 notes; all 22
+confirmed and the celebrant's USDC went from 26.54 to 42.53.
 
 The first pouch was an SPL allowance (`approveChecked`) to the phone key. On a phone, Phantom blocks that
 approval as "allowing this dApp to withdraw funds from your account in the future", behind two "unsafe"
@@ -206,6 +216,10 @@ Everything in this repository was written from 11 December 2026 for the hackatho
 
 ## Screenshots
 
-Coming with the first device build.
+From a real phone on devnet, 13 December 2026:
+
+| Fill the pouch (CoinGecko rate) | One approval, through Seeker Connect | Spraying, no pop-ups | Top up the same pouch |
+| --- | --- | --- | --- |
+| ![Fill the pouch](docs/screenshots/1-fill-pouch.png) | ![Seeker Connect approval](docs/screenshots/2-seeker-connect-approve.png) | ![Spraying](docs/screenshots/3-spraying.png) | ![Top up](docs/screenshots/4-top-up.png) |
 
 Data by [CoinGecko](https://www.coingecko.com/).

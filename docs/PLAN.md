@@ -27,8 +27,8 @@ Submit by **Tuesday 15 December, 17:00 UTC (18:00 Lagos)**; hard deadline 23:59 
 
 - [x] Falling-note animation on the celebrant screen (skips old notes on relaunch, caps the shower at 14, off with reduced motion; not yet seen on a phone)
 - [ ] Empty and error states, CoinGecko credit beside every rate
-- [ ] Signed release APK, installed fresh on a clean emulator with the Fake Wallet
-- [ ] README: "How CoinGecko API is used", "How Solana Mobile is used", setup, `.env.example`, 3 screenshots, five-minute check for judges, what was built from 11 Dec
+- [x] Release APK from CI, installed on a phone with Phantom and the Mock MWA Wallet (13 Dec)
+- [x] README: "How CoinGecko API is used", "How Solana Mobile is used", setup, `.env.example`, 3 screenshots, five-minute check for judges, what was built from 11 Dec
 - [ ] Record the video
 
 ## Tuesday 15 December: submit

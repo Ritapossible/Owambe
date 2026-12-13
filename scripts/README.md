@@ -3,8 +3,10 @@
 ## `devnet-allowance.ts`
 
 Runs the whole pouch on Solana devnet with Circle's devnet USDC and prints an explorer link for each step:
-party setup, arming (one guest signature), three ₦1,000 notes signed by the phone key, a fourth note refused
-at the cap, the SOL sweep and the revoke.
+party setup, filling the pouch (one guest signature moves the USDC into the phone key's own account), three
+₦1,000 notes signed by the phone key, a fourth note refused because the pouch is empty, then ending: the
+leftover USDC and the fee SOL go back to the guest, signed by the phone key alone. (The name is from the
+first design, an SPL allowance; see docs/DECISIONS.md.)
 
 ```bash
 solana-keygen new -o ~/owambe-guest.json          # or use an existing devnet keypair
