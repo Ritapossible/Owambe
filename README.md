@@ -30,9 +30,11 @@ with test USDC. See [docs/PLAN.md](docs/PLAN.md).
 6. **Then and now** on phone A shows the notes' naira when sprayed against today's CoinGecko rate, with
    the naira's last 24 hours as a chart and the total in dollars.
 
-Already run on devnet, with every transaction linked: [docs/DEVNET-PROOF.md](docs/DEVNET-PROOF.md) (one
-guest approval, three notes confirmed in under a second each, the fourth refused at the cap, SOL swept back,
-allowance revoked).
+Already run on devnet, with every transaction linked: [docs/DEVNET-PROOF.md](docs/DEVNET-PROOF.md). By
+script: one guest approval, three notes confirmed in under a second each, the fourth refused at the cap, SOL
+swept back, allowance revoked. **On a phone** (13 December 2026, party "Rita Birthday"): one Phantom approval,
+then nine ₦1,000 notes tapped in 12 seconds, all confirmed; the celebrant's USDC went from 20 to 26.54
+(guest `72TtxxAAfkGumm18VmtjiR3CxtvPW4GJ8KDdEpxigL9B`).
 
 No phone to hand? `npm install && npm test` runs the whole pouch (approve, notes, cap, sweep, revoke)
 against the real SPL Token program in LiteSVM, and
@@ -41,8 +43,9 @@ against the real SPL Token program in LiteSVM, and
 
 ## How it works
 
-1. **Celebrant** opens Owambe, connects their wallet and taps *Start the party* (one approval that makes sure
-   their wallet can receive USDC). Owambe shows a party QR code.
+1. **Celebrant** opens Owambe, connects their wallet and taps *Start the party* (no approval: the first
+   guest's pouch opens the celebrant's USDC account). Owambe shows a party QR code and a **Share** button
+   for a code a guest can paste. A party lost to a reinstall can be reopened from its memos on chain.
 2. **Guest** scans the code (or pastes it), picks a pouch (say ₦10,000) and a note size (say ₦1,000), and
    approves **one** transaction. It does three things:
    - lets a key created on the guest's phone spend **up to the pouch amount, and no more**, from the guest's
@@ -54,7 +57,8 @@ against the real SPL Token program in LiteSVM, and
    past the pouch, while the button isn't held, faster than one every 350 ms, or with a naira rate older than
    five minutes. On the celebrant's phone each note flutters down the screen as it lands, with a buzz, and
    the naira total climbs.
-4. **End spraying** sends every lamport of fee SOL back to the guest and deletes the phone key. Clearing the
+4. When the pouch runs low, **Top up pouch** adds more with one approval, to the same phone key (the last
+   note takes whatever is left, so a small rate move never strands it). **End spraying** sends every lamport of fee SOL back to the guest and deletes the phone key. Clearing the
    leftover allowance is one optional extra approval.
 
 The guest's USDC stays in their wallet until a note is sent. The most the phone key could ever move is the

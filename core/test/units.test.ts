@@ -9,6 +9,8 @@ import {
   formatUsdc,
   nairaToUsdcBaseUnits,
   newPartyId,
+  nextNote,
+  recentParties,
   notesLeft,
   parseNoteMemo,
   parsePartyCode,
@@ -154,5 +156,39 @@ describe('flick detector', () => {
     expect(run(twoApart)).toEqual([1000, 1500]);
     const tooClose = [...base.slice(0, 50), spike(1000), ...base.slice(51, 60), spike(1200), ...base.slice(61)];
     expect(run(tooClose)).toEqual([1000]);
+  });
+});
+
+describe('nextNote', () => {
+  const full = nairaToUsdcBaseUnits(1_000, 1400);
+  it('is a full note while one fits', () => {
+    expect(nextNote(1_000, full * 3n, 1400)).toEqual({ amount: full, naira: 1_000 });
+    expect(nextNote(1_000, full, 1400)).toEqual({ amount: full, naira: 1_000 });
+  });
+  it('takes what is left when at least half a note remains', () => {
+    expect(nextNote(1_000, full - 29n, 1400)).toEqual({ amount: full - 29n, naira: 1_000 });
+    expect(nextNote(1_000, (full + 1n) / 2n, 1400)).toEqual({ amount: (full + 1n) / 2n, naira: 500 });
+  });
+  it('leaves less than half a note to the pouch guard', () => {
+    expect(nextNote(1_000, full / 3n, 1400)).toEqual({ amount: full, naira: 1_000 });
+    expect(nextNote(1_000, 0n, 1400)).toEqual({ amount: full, naira: 1_000 });
+  });
+});
+
+describe('recentParties', () => {
+  it('groups memos by party, newest first, and counts notes', () => {
+    const parties = recentParties([
+      { memo: '[21] owambe:1:n:2kbb4pju:9:1000:1376.24', blockTime: 300n, err: null },
+      { memo: '[21] owambe:1:n:2kbb4pju:8:1000:1376.24', blockTime: 290n, err: null },
+      { memo: '[21] owambe:1:n:2kbb4pju:7:1000:1376.24', blockTime: 280n, err: { InstructionError: [0, 'x'] } },
+      { memo: '[21] owambe:1:arm:2kbb4pju', blockTime: 200n, err: null },
+      { memo: '[21] owambe:1:arm:Ab3dEf7h', blockTime: 100n, err: null },
+      { memo: null, blockTime: 50n, err: null },
+      { memo: 'something else', blockTime: 40n, err: null },
+    ]);
+    expect(parties).toEqual([
+      { partyId: '2kbb4pju', notes: 2, firstSeenSec: 200 },
+      { partyId: 'Ab3dEf7h', notes: 0, firstSeenSec: 100 },
+    ]);
   });
 });

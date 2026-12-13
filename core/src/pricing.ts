@@ -40,6 +40,18 @@ export function formatNaira(naira: number): string {
   return `${naira < 0 ? '-' : ''}₦${whole}`;
 }
 
+/**
+ * The note to send next. Usually a full note. When less than a full note is left in the pouch but at
+ * least half of one, the last note takes exactly what is left, so a small move in the naira rate since
+ * the pouch was filled never strands the final note. Below half a note, the full note is returned and
+ * the pouch guard stops it.
+ */
+export function nextNote(noteNaira: number, remaining: bigint, ngnPerUsdc: number): { amount: bigint; naira: number } {
+  const full = nairaToUsdcBaseUnits(noteNaira, ngnPerUsdc);
+  if (full <= remaining || remaining <= 0n || remaining * 2n < full) return { amount: full, naira: noteNaira };
+  return { amount: remaining, naira: Math.max(1, usdcBaseUnitsToNaira(remaining, ngnPerUsdc)) };
+}
+
 /** How many whole notes of `noteNaira` fit in a remaining allowance at the current rate. */
 export function notesLeft(remaining: bigint, noteNaira: number, ngnPerUsdc: number): number {
   const note = nairaToUsdcBaseUnits(noteNaira, ngnPerUsdc);

@@ -67,7 +67,10 @@ export function armPouchInstructions(p: {
       amount: p.amount,
       decimals: p.decimals ?? USDC_DECIMALS,
     }),
-    getTransferSolInstruction({ source: p.guest, destination: p.phoneKey, amount: p.feeLamports }),
+    // A top-up with enough fee SOL already on the pouch key sends none.
+    ...(p.feeLamports > 0n
+      ? [getTransferSolInstruction({ source: p.guest, destination: p.phoneKey, amount: p.feeLamports })]
+      : []),
     memoIx(armMemo(p.partyId)),
   ];
 }

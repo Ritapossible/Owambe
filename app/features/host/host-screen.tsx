@@ -3,7 +3,17 @@ import { Alert, Linking, Pressable, Share, Text, TextInput, View, ViewStyle } fr
 import * as Haptics from 'expo-haptics'
 import QRCode from 'react-native-qrcode-svg'
 import { Address } from '@solana/kit'
-import { encodePartyCode, findUsdcAccount, formatNaira, formatUsdc, newPartyId, thenAndNow } from '@owambe/core'
+import { useQuery } from '@tanstack/react-query'
+import {
+  encodePartyCode,
+  findUsdcAccount,
+  formatNaira,
+  formatUsdc,
+  newPartyId,
+  RecentParty,
+  recentParties,
+  thenAndNow,
+} from '@owambe/core'
 import { useSeekerWallet } from '@/components/seeker-wallet-provider'
 import {
   Badge,
@@ -33,7 +43,7 @@ import { FallingNotes } from './falling-notes'
 import { usePartyFeed } from './use-party-feed'
 
 export function HostScreen() {
-  const { account, client } = useSeekerWallet()
+  const { account, chain, client } = useSeekerWallet()
   const [session, setSession] = useState<HostSession | null | undefined>(undefined)
   const [ended, setEnded] = useState<HostSession | null>(null)
   const [name, setName] = useState('')
@@ -107,6 +117,33 @@ export function HostScreen() {
     }
   }
 
+  // Parties this wallet's USDC account has seen, read from memos on chain. A reinstall wipes the saved
+  // party, but the notes stay on chain, so the celebrant can open that party's live total again.
+  const recent = useQuery({
+    enabled: !!account && session === null && !ended,
+    queryKey: ['recent-parties', chain, account?.address],
+    queryFn: async () => {
+      const ata = await findUsdcAccount(account!.address, AppConfig.usdcMint)
+      const sigs = await client.rpc.getSignaturesForAddress(ata, { commitment: 'confirmed', limit: 100 }).send()
+      return recentParties(sigs).slice(0, 3)
+    },
+  })
+
+  async function reopen(found: RecentParty) {
+    if (!account) return
+    const next: HostSession = {
+      v: 1,
+      partyId: found.partyId,
+      name: name.trim() || undefined,
+      wallet: account.address,
+      // A minute before its first transaction, so the live total picks up every note.
+      startedAt: found.firstSeenSec ? (found.firstSeenSec - 60) * 1000 : Date.now() - 24 * 3600 * 1000,
+    }
+    await saveHostSession(next)
+    setEnded(null)
+    setSession(next)
+  }
+
   function end() {
     Alert.alert(
       'End the party?',
@@ -166,6 +203,26 @@ export function HostScreen() {
             <Text style={[theme.muted, { textAlign: 'center' }]}>
               No approval needed. The first guest’s pouch opens your USDC account.
             </Text>
+            {recent.data?.length ? (
+              <Card>
+                <Eyebrow color={colors.muted}>Your recent parties</Eyebrow>
+                <Text style={theme.muted}>
+                  Found on Solana from your wallet’s USDC account. Reopen one to see its total and keep receiving.
+                </Text>
+                {recent.data.map((p) => (
+                  <Button
+                    icon="party"
+                    key={p.partyId}
+                    kind="quiet"
+                    onPress={() => void reopen(p)}
+                    testID={`reopen-${p.partyId}`}
+                    title={`Reopen ${p.partyId}${p.notes ? ` · ${p.notes} note${p.notes === 1 ? '' : 's'}` : ''}${
+                      p.firstSeenSec ? ` · ${shortDate(p.firstSeenSec)}` : ''
+                    }`}
+                  />
+                ))}
+              </Card>
+            ) : null}
           </>
         ) : (
           <EmptyState
@@ -374,4 +431,12 @@ const noteChip: ViewStyle = {
   borderWidth: 1,
   height: 16,
   width: 28,
+}
+
+/** "13 Dec, 09:42" in the phone's own time zone. */
+function shortDate(sec: number): string {
+  const d = new Date(sec * 1000)
+  const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
+  const pad = (n: number) => String(n).padStart(2, '0')
+  return `${d.getDate()} ${months[d.getMonth()]}, ${pad(d.getHours())}:${pad(d.getMinutes())}`
 }

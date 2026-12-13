@@ -2,9 +2,16 @@ import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from 'r
 import { Alert, Pressable, Switch, Text, View, ViewStyle } from 'react-native'
 import * as Haptics from 'expo-haptics'
 import { Address, KeyPairSigner, Signature } from '@solana/kit'
-import { FLICK_BLOCK_MESSAGES, findUsdcAccount, formatNaira, usdcBaseUnitsToNaira } from '@owambe/core'
+import {
+  FLICK_BLOCK_MESSAGES,
+  findUsdcAccount,
+  formatNaira,
+  formatUsdc,
+  nairaToUsdcBaseUnits,
+  usdcBaseUnitsToNaira,
+} from '@owambe/core'
 import { useSeekerWallet } from '@/components/seeker-wallet-provider'
-import { Badge, Button, Card, ErrorText, Notice, Screen, Stat } from '@/components/owambe-ui'
+import { Badge, Button, Card, Chips, ErrorText, Eyebrow, Notice, Screen, Stat } from '@/components/owambe-ui'
 import { RateLine } from '@/features/rate/rate-line'
 import { formatNairaIn, rateAgeMs } from '@/features/rate/rate'
 import { useHomeCurrency } from '@/features/rate/use-home-currency'
@@ -15,7 +22,7 @@ import { colors, fonts, radius, space, theme } from '@/constants/app-styles'
 import { ellipsify } from '@/utils/ellipsify'
 import { NETWORK_MESSAGE } from '@/utils/format-error'
 import { phoneSignerFromSecret } from './phone-key'
-import { sweepPouchKey } from './pouch-actions'
+import { sendAndConfirmWithWallet, sweepPouchKey, topUpInstructions } from './pouch-actions'
 import { Sprayer, SprayerRpc } from './sprayer'
 import { useFlickSensor } from './use-flick-sensor'
 import { usePouch } from './use-pouch'
@@ -27,7 +34,7 @@ export function SprayView({
   session: GuestSession
   onEnded: (sweepSignature: string | null) => void
 }) {
-  const { client } = useSeekerWallet()
+  const { account, client, sendTransactions } = useSeekerWallet()
   const rate = useRate()
   const [home] = useHomeCurrency()
   const [signer, setSigner] = useState<KeyPairSigner>()
@@ -38,6 +45,13 @@ export function SprayView({
   const [ending, setEnding] = useState(false)
   const [error, setError] = useState<unknown>(null)
   const [, rerender] = useReducer((n: number) => n + 1, 0)
+  // The session as last saved: note numbers, the running total and top-ups all write through here.
+  const saved = useRef(session)
+  const [pouchNaira, setPouchNaira] = useState(session.pouchNaira)
+  const sprayedBefore = session.sprayedNaira ?? 0
+  const [showTopUp, setShowTopUp] = useState(false)
+  const [topUpNaira, setTopUpNaira] = useState(AppConfig.pouchChoices[1]!)
+  const [toppingUp, setToppingUp] = useState(false)
 
   useEffect(() => {
     void phoneSignerFromSecret(session.phoneSecret).then(setSigner, setError)
@@ -77,7 +91,10 @@ export function SprayView({
       session.noteNo,
       {
         onChange: rerender,
-        saveNoteNo: (noteNo) => saveGuestSession({ ...session, noteNo }),
+        saveNoteNo: (noteNo) => {
+          saved.current = { ...saved.current, noteNo }
+          return saveGuestSession(saved.current)
+        },
       },
     )
   }, [atas, client, session, signer])
@@ -152,6 +169,39 @@ export function SprayView({
     }
   }
 
+  async function topUp() {
+    const p = pouch.data
+    const ngnPerUsdc = rate.data?.ngnPerUsdc
+    if (!signer || !atas || !p || !ngnPerUsdc || !account) return
+    setToppingUp(true)
+    setError(null)
+    try {
+      const inFlightNow = sprayer?.pending.reduce((sum, n) => sum + n.amount, 0n) ?? 0n
+      const instructions = topUpInstructions({
+        guest: account.address,
+        guestAta: atas.guest,
+        mint: AppConfig.usdcMint,
+        phoneKey: signer.address,
+        stillLeft: p.armed ? p.remaining - inFlightNow : 0n,
+        addUsdc: nairaToUsdcBaseUnits(topUpNaira, ngnPerUsdc),
+        feeLamports: p.feeLamports,
+        partyId: session.party.partyId,
+      })
+      await sendAndConfirmWithWallet(client.rpc, sendTransactions, instructions)
+      const leftNow = p.armed ? Math.max(0, usdcBaseUnitsToNaira(p.remaining - inFlightNow, ngnPerUsdc)) : 0
+      saved.current = { ...saved.current, pouchNaira: leftNow + topUpNaira }
+      await saveGuestSession(saved.current)
+      setPouchNaira(leftNow + topUpNaira)
+      setShowTopUp(false)
+      setMessage(null)
+      await pouch.refetch()
+    } catch (e) {
+      setError(e)
+    } finally {
+      setToppingUp(false)
+    }
+  }
+
   function confirmEnd() {
     Alert.alert(
       'End spraying?',
@@ -165,7 +215,13 @@ export function SprayView({
 
   const notes = sprayer?.notes ?? []
   const inFlight = sprayer?.pending.reduce((sum, n) => sum + n.amount, 0n) ?? 0n
-  const sprayedNaira = notes.filter((n) => n.status !== 'failed').reduce((sum, n) => sum + n.naira, 0)
+  const landedNaira = notes.filter((n) => n.status === 'landed').reduce((sum, n) => sum + n.naira, 0)
+  useEffect(() => {
+    if (!landedNaira) return
+    saved.current = { ...saved.current, sprayedNaira: sprayedBefore + landedNaira }
+    void saveGuestSession(saved.current)
+  }, [landedNaira, sprayedBefore])
+  const sprayedNaira = sprayedBefore + notes.filter((n) => n.status !== 'failed').reduce((sum, n) => sum + n.naira, 0)
   const ngnPerUsdc = rate.data?.ngnPerUsdc
   const left = pouch.data && ngnPerUsdc ? usdcBaseUnitsToNaira(pouch.data.remaining - inFlight, ngnPerUsdc) : null
   const notArmed = pouch.data && !pouch.data.armed
@@ -175,7 +231,15 @@ export function SprayView({
 
   const landed = notes.filter((n) => n.status === 'landed').length
   const failed = notes.filter((n) => n.status === 'failed').length
-  const leftShare = left === null ? 1 : Math.min(1, Math.max(0, left / session.pouchNaira))
+  const leftShare = left === null ? 1 : Math.min(1, Math.max(0, left / pouchNaira))
+  const wrongWallet = !!account && account.address !== session.guestWallet
+  const topUpUsdc = ngnPerUsdc ? nairaToUsdcBaseUnits(topUpNaira, ngnPerUsdc) : 0n
+  const topUpTotal = (pouch.data?.armed ? pouch.data.remaining - inFlight : 0n) + topUpUsdc
+  const topUpTooBig = !!pouch.data && topUpTotal > pouch.data.balance
+  const pouchLow =
+    !!pouch.data &&
+    !!ngnPerUsdc &&
+    (!pouch.data.armed || pouch.data.remaining - inFlight < nairaToUsdcBaseUnits(session.noteNaira, ngnPerUsdc) / 2n)
 
   return (
     <Screen footer={<Button busy={ending} icon="stop" kind="quiet" onPress={confirmEnd} title="End spraying" />}>
@@ -248,6 +312,46 @@ export function SprayView({
           </Pressable>
         </View>
       </View>
+
+      {showTopUp ? (
+        <Card>
+          <Eyebrow color={colors.muted}>Top up pouch</Eyebrow>
+          <Chips label={formatNaira} onChange={setTopUpNaira} options={AppConfig.pouchChoices} value={topUpNaira} />
+          <Text style={theme.muted}>
+            One wallet approval. Your USDC stays in your wallet until you spray; the pouch key can then send up to{' '}
+            {formatUsdc(topUpTotal)} USDC in total.
+          </Text>
+          {wrongWallet && (
+            <Notice tone="danger">
+              Connect the wallet that filled this pouch ({ellipsify(session.guestWallet, 4)}) to top it up.
+            </Notice>
+          )}
+          {!account && <Notice tone="warn">Connect your wallet on the home screen to top up.</Notice>}
+          {topUpTooBig && (
+            <Notice tone="danger">
+              Your wallet has {formatUsdc(pouch.data!.balance)} USDC, not enough for this top-up.
+            </Notice>
+          )}
+          <Button
+            busy={toppingUp}
+            disabled={!account || wrongWallet || topUpTooBig || !ngnPerUsdc || !!sprayer?.pending.length}
+            icon="wallet"
+            kind="gold"
+            onPress={() => void topUp()}
+            testID="top-up-confirm"
+            title={`Add ${formatNaira(topUpNaira)} to the pouch`}
+          />
+          <Button kind="quiet" onPress={() => setShowTopUp(false)} title="Not now" />
+        </Card>
+      ) : (
+        <Button
+          icon="wallet"
+          kind={pouchLow ? 'gold' : 'quiet'}
+          onPress={() => setShowTopUp(true)}
+          testID="top-up"
+          title="Top up pouch"
+        />
+      )}
 
       <View style={[theme.card, theme.row, { paddingVertical: space.md }]}>
         <Text style={theme.strong}>Tap instead of flick</Text>

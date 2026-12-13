@@ -4,7 +4,7 @@ import {
   encodeNoteMemo,
   FlickBlock,
   Lifetime,
-  nairaToUsdcBaseUnits,
+  nextNote,
   noteInstructions,
   signLocally,
 } from '@owambe/core'
@@ -96,9 +96,12 @@ export class Sprayer {
 
   async spray(ctx: SprayContext): Promise<SprayResult> {
     if (this.busy) return { ok: false, reason: 'cooldown' }
-    const amount = ctx.ngnPerUsdc ? nairaToUsdcBaseUnits(this.inputs.noteNaira, ctx.ngnPerUsdc) : 0n
     const pending = this.pending
     const inFlight = pending.reduce((sum, n) => sum + n.amount, 0n)
+    // The last note takes what is left when the rate moved a hair since the pouch was filled.
+    const { amount, naira } = ctx.ngnPerUsdc
+      ? nextNote(this.inputs.noteNaira, ctx.remaining - inFlight, ctx.ngnPerUsdc)
+      : { amount: 0n, naira: this.inputs.noteNaira }
     const decision = canSendNote({
       partyScanned: true,
       armed: ctx.armed,
@@ -120,7 +123,7 @@ export class Sprayer {
       const memo = encodeNoteMemo({
         partyId: this.inputs.partyId,
         noteNo,
-        naira: this.inputs.noteNaira,
+        naira,
         rate: ctx.ngnPerUsdc!,
         name: this.inputs.sprayerName,
       })
@@ -141,7 +144,7 @@ export class Sprayer {
       await this.hooks.saveNoteNo(noteNo)
       const note: SentNote = {
         noteNo,
-        naira: this.inputs.noteNaira,
+        naira,
         amount,
         signature,
         sentAt: this.now(),

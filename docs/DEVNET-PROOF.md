@@ -1,4 +1,6 @@
-# Devnet proof, 12 December 2026
+# Devnet proof
+
+## Script run, 12 December 2026
 
 `npm run devnet:allowance` run end to end on Solana devnet with Circle's devnet USDC and the live naira
 rate from the CoinGecko proxy. Every step is a real devnet transaction.
@@ -21,3 +23,34 @@ Result: the celebrant received 2.192643 USDC (each note rounds down, never over)
 allowance is 0. Guest `Cz2nuBfToJUNdvbBBXeu7KmeSFLSsuZDQiL4gJ5tcdUw`, celebrant
 `3QjbRy1QVf49X8ut5nzbqm27myLaRGqL2uASsTdKgK9L`, phone key `86TPQX1u3jh1hEEsoXYY9nkLBSixm8rqksjDMBdj27ne`.
 These are throwaway devnet wallets.
+
+## On a phone, 13 December 2026
+
+Rita's own test with the release APK: one Android phone, Phantom in Testnet Mode on Solana Devnet,
+celebrant party "Rita Birthday" (party id `2kbb4pju`), guest pouch ₦10,000 in ₦1,000 notes at ₦1,376.25
+per USDC from CoinGecko. Times are UTC.
+
+| Step | What it shows | Time | Transaction |
+| --- | --- | --- | --- |
+| Fill the pouch | One approval in Phantom: ₦10,000 = 7.266121 USDC allowance to the pouch key, 0.002 SOL for fees, `owambe:1:arm:2kbb4pju` | 08:42:57 | [qQg8zc…TdH1](https://explorer.solana.com/tx/qQg8zc9h6nSpC1GzWiMdpKDbDG4XqY8wzkkbjASPMrS716eBJrFL6DLt582vMw6o2dv4k5ap9e7KZ6BmaXuTdH1?cluster=devnet) |
+| Note 1 | ₦1,000 tapped, signed by the pouch key alone, `owambe:1:n:2kbb4pju:1:1000:1376.25` | 08:43:22 | [4BgeBm…YrqP](https://explorer.solana.com/tx/4BgeBmBhh4Apjae7eQbg7tP8oyaEdeEvz4Ty6km3k5TEYL3pSugHHkkDJmAea79WPH5mSwQVXhFXPcaNgU9aYrqP?cluster=devnet) |
+| Note 2 | ₦1,000 tapped, signed by the pouch key alone, `owambe:1:n:2kbb4pju:2:1000:1376.25` | 08:43:24 | [42GSck…NbZF](https://explorer.solana.com/tx/42GSckun2PFwR9jeHE7k3NnBdZjmBoUrMGC8cYuhF1dAJknPB2xAgSaSi8usiy3Mn3wiGLqLri8G8WXzzcCSNbZF?cluster=devnet) |
+| Note 3 | ₦1,000 tapped, signed by the pouch key alone, `owambe:1:n:2kbb4pju:3:1000:1376.25` | 08:43:24 | [2PsxmP…LbG6](https://explorer.solana.com/tx/2PsxmPC61BJn5XJqxvfYmpxHUv8pEAqbKirc6kQGyGwchKPYwZTx1UxQ7dpFAq8zs4MQ5tVah35XrYtedje5LbG6?cluster=devnet) |
+| Note 4 | ₦1,000 tapped, signed by the pouch key alone, `owambe:1:n:2kbb4pju:4:1000:1376.25` | 08:43:25 | [t2LxzB…SVao](https://explorer.solana.com/tx/t2LxzB87SsTx5Lj8fur1Zv7k2f6dir8APFAECLvb3BzqwUtPJTm7moBTBnv877FbSiuNoKCSNi1VFX36gq5SVao?cluster=devnet) |
+| Note 5 | ₦1,000 tapped, signed by the pouch key alone, `owambe:1:n:2kbb4pju:5:1000:1376.24` | 08:43:30 | [4aYSBY…jZz9](https://explorer.solana.com/tx/4aYSBY3FY7RZBxaSzkwMYWPpqewmmeBNQDBM1jvQi4D3i3wasLY68yGQ1qkZkDM2oPRbGH2HGnTzyHSdBH6FjZz9?cluster=devnet) |
+| Note 6 | ₦1,000 tapped, signed by the pouch key alone, `owambe:1:n:2kbb4pju:6:1000:1376.24` | 08:43:31 | [2VuLYY…5wHp](https://explorer.solana.com/tx/2VuLYYcADQUHTAYkDhiScRFGEeC6t1im9zrjfeDTorZtocJ8wNTwbS3tLqaug6LesCZrEsh6oo9FZsWRLqnf5wHp?cluster=devnet) |
+| Note 7 | ₦1,000 tapped, signed by the pouch key alone, `owambe:1:n:2kbb4pju:7:1000:1376.24` | 08:43:32 | [2wjRTV…wyst](https://explorer.solana.com/tx/2wjRTVyzzJ3KfFsMyHhqtHpk2ME5o2KTmKQvnaAjeec7REPUrSU3RwGwspufwx4gFqdkAcUFK6uzKeLJNKP8wyst?cluster=devnet) |
+| Note 8 | ₦1,000 tapped, signed by the pouch key alone, `owambe:1:n:2kbb4pju:8:1000:1376.24` | 08:43:33 | [373brm…oRuT](https://explorer.solana.com/tx/373brmZpg5S2TFR67U6kqCgTmGLCUFz7bz2WNSX2Y4zSJVM7j9nQVBZM7LtoQZUcPHfX8tdejjBta7sYitUgoRuT?cluster=devnet) |
+| Note 9 | ₦1,000 tapped, signed by the pouch key alone, `owambe:1:n:2kbb4pju:9:1000:1376.24` | 08:43:34 | [5W55pj…9xRv](https://explorer.solana.com/tx/5W55pjSdrMbjbrxsQ7faxRtAP8xbk6uctBqZdrCCBZpAhdHczfzK2qeqFaACEPvo8SjLWAhQM6Mazqn77UiH9xRv?cluster=devnet) |
+
+Result, read back from devnet: the celebrant's USDC went from 20 to **26.539533** (nine notes, 6.539533
+USDC, all confirmed, none failed); the guest's went from 20 to 13.460467. 0.726588 USDC of allowance was
+left: the naira moved from ₦1,376.25 to ₦1,376.24 between notes 4 and 5, so a full ₦1,000 note needed
+29 base units more than was left and the guard refused it. That USDC never left the guest's wallet. Since
+then the last note takes what is left (`nextNote` in [core/src/pricing.ts](../core/src/pricing.ts), tested on
+this exact pouch in [core/test/allowance.test.ts](../core/test/allowance.test.ts)), and **Top up pouch** adds
+to the same pouch with one more approval.
+
+Guest `72TtxxAAfkGumm18VmtjiR3CxtvPW4GJ8KDdEpxigL9B`, celebrant
+`AcNK9Q7xSVBrRHaDLC7PjvhPqzkX5qHM9VHD5xSNMedu`, pouch key `FxbWCES7U59xpeA4qRDyYVd23yoj5WEMEDLy6hxNUEaD`
+(devnet wallets).

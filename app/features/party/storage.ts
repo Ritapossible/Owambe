@@ -21,6 +21,8 @@ export type GuestSession = {
   /** last note number used; the next note is noteNo + 1 */
   noteNo: number
   armSignature?: string
+  /** Naira of the notes seen landing so far, kept so the total survives the app closing. */
+  sprayedNaira?: number
   createdAt: number
 }
 

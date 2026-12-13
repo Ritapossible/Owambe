@@ -71,7 +71,7 @@ export const FLICK_BLOCK_MESSAGES: Record<FlickBlock, string> = {
   'rate-stale': 'Waiting for a fresh naira rate.',
   'usdc-off-peg': 'USDC isn’t trading at $1 on CoinGecko right now, so spraying is paused until it is.',
   'zero-note': 'This note is too small to send.',
-  'over-cap': 'Your pouch is empty. Arm a new one to keep spraying.',
+  'over-cap': 'Your pouch is empty. Tap Top up pouch to keep spraying.',
   'low-balance': 'Your wallet doesn’t have enough USDC for this note.',
-  'no-fee-sol': 'Your pouch is out of fee SOL. End the party and arm again.',
+  'no-fee-sol': 'Your pouch is out of fee SOL. Tap Top up pouch to add more.',
 };

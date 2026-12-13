@@ -78,6 +78,27 @@ describe('HostScreen', () => {
     expect(screen.queryByTestId('start-party')).toBeNull()
   })
 
+  it('finds a party lost to a reinstall in the memos on chain and reopens it', async () => {
+    Object.assign(wallet.current!.client.rpc, {
+      getSignaturesForAddress: vi.fn(() => ({
+        send: async () => [
+          { signature: 's2', memo: '[21] owambe:1:n:2kbb4pju:9:1000:1376.24', blockTime: 1797151600n, err: null },
+          { signature: 's1', memo: '[21] owambe:1:arm:2kbb4pju', blockTime: 1797151377n, err: null },
+        ],
+      })),
+    })
+    const screen = await renderWithProviders(<HostScreen />)
+    await fireEvent.changeText(await screen.findByLabelText('Name to show guests'), 'Rita Birthday')
+    await act(async () => {
+      await fireEvent.press(await screen.findByTestId('reopen-2kbb4pju', {}, { timeout: 5_000 }))
+    })
+    expect(await screen.findByTestId('party-total', {}, { timeout: 5_000 })).toBeTruthy()
+    expect(parsePartyCode(qrCode.value)).toMatchObject({ to: TEST_ADDRESS, partyId: '2kbb4pju', name: 'Rita Birthday' })
+    const saved = JSON.parse((await AsyncStorage.getItem('owambe.host.v1'))!)
+    expect(saved).toMatchObject({ partyId: '2kbb4pju', startedAt: (1797151377 - 60) * 1000 })
+    expect(wallet.current!.sendTransactions).not.toHaveBeenCalled()
+  })
+
   it('after the app is killed mid-party, reopens the same party without asking the wallet again', async () => {
     await AsyncStorage.setItem(
       'owambe.host.v1',

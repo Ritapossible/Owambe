@@ -216,6 +216,80 @@ describe('GuestScreen', () => {
     expect(await screen.findByText('Spraying Tolu', {}, { timeout: 10_000 })).toBeTruthy()
   })
 
+  it(
+    'keeps the sprayed total across a restart, sends what is left as the last note, then tops up the same pouch',
+    { timeout: 30_000 },
+    async () => {
+      const secret = newPhoneSecret()
+      const signer = await phoneSignerFromSecret(secret)
+      secureStoreData.set(
+        'owambe.guest.v1',
+        JSON.stringify({
+          v: 1,
+          party: parsePartyCode(PARTY),
+          guestWallet: TEST_ADDRESS,
+          phoneSecret: secret,
+          phoneKey: signer.address,
+          pouchNaira: 10_000,
+          noteNaira: 1_000,
+          sprayerName: 'Ada',
+          noteNo: 9,
+          sprayedNaira: 9_000,
+          createdAt: 1,
+        }),
+      )
+      const w = (wallet.current = chainMock())
+      // The rate moved a hair since the pouch was filled: 29 base units short of a full ₦1,000 note.
+      const left = nairaToUsdcBaseUnits(1_000, RATE) - 29n
+      Object.assign(w.client.rpc, {
+        getAccountInfo: vi.fn(() => ({
+          send: async () => {
+            const data = getTokenEncoder().encode({
+              mint: DEVNET_USDC_MINT,
+              owner: TEST_ADDRESS,
+              amount: 100_000_000n,
+              delegate: signer.address,
+              state: AccountState.Initialized,
+              isNative: null,
+              delegatedAmount: left,
+              closeAuthority: null,
+            })
+            return { value: { data: [getBase64Decoder().decode(data), 'base64'] } }
+          },
+        })),
+      })
+      const screen = await renderWithProviders(<GuestScreen />)
+      expect(await screen.findByText('₦9,000', {}, { timeout: 10_000 })).toBeTruthy()
+
+      await fireEvent(screen.getByTestId('tap-mode'), 'valueChange', true)
+      // The pouch has been read once "Left in pouch" shows ₦1,000 beside the ₦1,000 note face.
+      await waitFor(() => expect(screen.getAllByText('₦1,000').length).toBeGreaterThanOrEqual(2), { timeout: 10_000 })
+      await act(async () => {
+        await fireEvent.press(screen.getByTestId('spray-button'))
+      })
+      await waitFor(() => expect(w.sent).toHaveLength(1), { timeout: 10_000 })
+      const memo = parseNoteMemo(Buffer.from(w.sent[0]!, 'base64').toString('latin1'))
+      expect(memo).toMatchObject({ noteNo: 10, naira: 1000 })
+      await waitFor(() => expect(guestSession().sprayedNaira).toBe(10_000), { timeout: 10_000 })
+
+      // Top up: one wallet approval for the same pouch key. It still has fee SOL, so none is sent.
+      await act(async () => {
+        await fireEvent.press(screen.getByTestId('top-up'))
+      })
+      await act(async () => {
+        await fireEvent.press(await screen.findByTestId('top-up-confirm'))
+      })
+      await waitFor(() => expect(w.sendTransactions).toHaveBeenCalledOnce(), { timeout: 10_000 })
+      const [ixs] = w.sendTransactions.mock.calls[0]
+      expect(ixs.map((ix: { programAddress: string }) => ix.programAddress)).toEqual([
+        TOKEN_PROGRAM_ADDRESS,
+        SPL_MEMO_PROGRAM_ADDRESS,
+      ])
+      await waitFor(() => expect(guestSession().pouchNaira).toBeGreaterThan(10_000), { timeout: 10_000 })
+      expect(guestSession().phoneKey).toBe(signer.address)
+    },
+  )
+
   it('asks for devnet SOL before opening the wallet when the guest has too little for fees', async () => {
     const w = (wallet.current = chainMock())
     w.client.rpc.getBalance.mockImplementation(() => ({ send: async () => ({ value: 1_000_000n }) }))

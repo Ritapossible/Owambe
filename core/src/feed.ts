@@ -13,6 +13,39 @@ import { usdcBaseUnitsToNaira } from './pricing';
  * own fetched rate and falls back to that rate when the memo strays (see `priceNotes`).
  */
 
+/** A party seen in the memos on the celebrant's USDC account. */
+export type RecentParty = { partyId: string; notes: number; firstSeenSec: number | null };
+
+const PARTY_IN_MEMO = /owambe:1:(n|arm|party):([1-9A-HJ-NP-Za-km-z]{8})(?![1-9A-HJ-NP-Za-km-z])/;
+
+/**
+ * The parties a celebrant's USDC account has seen, newest first, from the memo field that
+ * getSignaturesForAddress already returns (no transaction fetches). Lets a celebrant whose phone lost
+ * its saved party (a reinstall wipes it) open that party's live total again.
+ */
+export function recentParties(
+  signatures: readonly { memo?: string | null; blockTime?: number | bigint | null; err?: unknown }[],
+): RecentParty[] {
+  const byId = new Map<string, RecentParty & { lastSeenSec: number }>();
+  for (const s of signatures) {
+    if (s.err || !s.memo) continue;
+    const match = PARTY_IN_MEMO.exec(s.memo);
+    if (!match) continue;
+    const [, kind, partyId] = match as unknown as [string, string, string];
+    const at = s.blockTime === null || s.blockTime === undefined ? null : Number(s.blockTime);
+    const party = byId.get(partyId) ?? { partyId, notes: 0, firstSeenSec: at, lastSeenSec: at ?? 0 };
+    if (kind === 'n') party.notes += 1;
+    if (at !== null) {
+      party.firstSeenSec = party.firstSeenSec === null ? at : Math.min(party.firstSeenSec, at);
+      party.lastSeenSec = Math.max(party.lastSeenSec, at);
+    }
+    byId.set(partyId, party);
+  }
+  return [...byId.values()]
+    .sort((a, b) => b.lastSeenSec - a.lastSeenSec)
+    .map(({ partyId, notes, firstSeenSec }) => ({ partyId, notes, firstSeenSec }));
+}
+
 /** A naira price for 1 USDC that the app is willing to use. */
 export function isSaneNairaRate(ngnPerUsdc: number): boolean {
   return Number.isFinite(ngnPerUsdc) && ngnPerUsdc >= MIN_NGN_PER_USDC && ngnPerUsdc <= MAX_NGN_PER_USDC;

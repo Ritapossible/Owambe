@@ -53,6 +53,34 @@ export function armInstructions(p: {
   }
 }
 
+/** Below this much fee SOL on the pouch key, a top-up brings it back to the full fee fund. */
+export const TOP_UP_FEE_FLOOR_LAMPORTS = 1_000_000n
+
+/**
+ * Top up: ONE wallet approval that gives the SAME pouch key a new allowance (what is still left plus
+ * `addUsdc`; the token program's approve replaces the old figure) and, only if it is running low, fee SOL.
+ */
+export function topUpInstructions(p: {
+  guest: Address
+  guestAta: Address
+  mint: Address
+  phoneKey: Address
+  stillLeft: bigint
+  addUsdc: bigint
+  feeLamports: bigint
+  partyId: string
+}): Instruction[] {
+  return armPouchInstructions({
+    guest: createNoopSigner(p.guest),
+    guestAta: p.guestAta,
+    mint: p.mint,
+    phoneKey: p.phoneKey,
+    amount: (p.stillLeft > 0n ? p.stillLeft : 0n) + p.addUsdc,
+    feeLamports: p.feeLamports < TOP_UP_FEE_FLOOR_LAMPORTS ? DEFAULT_FEE_FUND_LAMPORTS - p.feeLamports : 0n,
+    partyId: p.partyId,
+  })
+}
+
 export async function sendAndConfirmWithWallet(
   rpc: Rpc<SolanaRpcApi>,
   sendTransactions: SendWithWallet,
