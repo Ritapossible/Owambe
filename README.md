@@ -39,13 +39,9 @@ phone straight to the celebrant's wallet, so there are no notes to throw, step o
 
 From a real phone on Solana devnet, 13–14 December 2026:
 
-| Connect: Seeker Connect asks which wallet | Wallet connected | Fill the pouch (CoinGecko rate) |
-| --- | --- | --- |
-| ![Seeker Connect wallet choice](docs/screenshots/0-seeker-connect.png) | ![Wallet connected](docs/screenshots/0-wallet-connected.png) | ![Fill the pouch](docs/screenshots/1-fill-pouch.png) |
-
-| One approval, through Seeker Connect | Spraying, no pop-ups | Top up the same pouch |
-| --- | --- | --- |
-| ![Seeker Connect approval](docs/screenshots/2-seeker-connect-approve.png) | ![Spraying](docs/screenshots/3-spraying.png) | ![Top up](docs/screenshots/4-top-up.png) |
+| Connect through Seeker Connect | Fill the pouch (CoinGecko rate) | One approval in the wallet | Spraying, no pop-ups |
+| --- | --- | --- | --- |
+| ![Seeker Connect wallet choice](docs/screenshots/0-seeker-connect.png) | ![Fill the pouch](docs/screenshots/1-fill-pouch.png) | ![Seeker Connect approval](docs/screenshots/2-seeker-connect-approve.png) | ![Spraying](docs/screenshots/3-spraying.png) |
 
 ## For judges: check it in 5 minutes
 
