@@ -71,6 +71,32 @@ against the real SPL Token program in LiteSVM, and
 
 ## How it works
 
+```mermaid
+sequenceDiagram
+    autonumber
+    participant C as Celebrant's phone
+    participant G as Guest's phone (Owambe)
+    participant W as Guest's wallet<br/>(Seeker Connect / MWA)
+    participant P as Rate proxy<br/>(CoinGecko key stays here)
+    participant S as Solana devnet
+
+    C->>C: Start the party (no approval)
+    C-->>G: Party QR code or shared code
+    G->>P: Naira rate for USDC
+    P-->>G: Live CoinGecko rate (refused if older than 5 min)
+    G->>W: Fill pouch: one transaction to approve
+    W->>S: Signed: USDC into the pouch (owned by a key on the guest's phone),<br/>0.002 SOL for note fees, celebrant's USDC account if needed
+    loop Every flick (or tap)
+        G->>S: One note of USDC to the celebrant, signed by the phone key, no pop-up
+        S-->>C: Note lands: it falls down the screen, the naira total climbs
+    end
+    G->>W: Top up pouch (one more approval, only when it runs low)
+    G->>S: End spraying: unsprayed USDC and fee SOL back to the guest, phone key deleted
+```
+
+The phone key can only ever move what is in the pouch. The guest's wallet signs only to fill or top up the
+pouch; every note goes out with no pop-up.
+
 1. **Celebrant** opens Owambe, connects their wallet and taps *Start the party* (no approval: the first
    guest's pouch opens the celebrant's USDC account). Owambe shows a party QR code and a **Share** button
    for a code a guest can paste. A party lost to a reinstall can be reopened from its memos on chain.
