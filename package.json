@@ -1,6 +1,7 @@
 {
   "name": "owambe",
   "private": true,
+  "license": "MIT",
   "workspaces": ["core", "proxy"],
   "scripts": {
     "test": "npm run test --workspaces --if-present",

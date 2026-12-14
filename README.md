@@ -252,4 +252,8 @@ Test money: devnet USDC from [Circle's faucet](https://faucet.circle.com) (mint
 
 Everything in this repository was written from 11 December 2026 for the hackathon.
 
+## License
+
+[MIT](LICENSE) © 2026 Rita
+
 Data by [CoinGecko](https://www.coingecko.com/).
