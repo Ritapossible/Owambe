@@ -187,6 +187,20 @@
   .rule p { margin: 0; color: var(--muted); max-width: 60ch; }
   @media (min-width: 860px) { .rules { display: grid; grid-template-columns: repeat(2, 1fr); column-gap: 56px; } }
 
+
+  /* Problem */
+  .problem { padding: 96px 0 88px; }
+  .problem .lede { max-width: 52ch; }
+  .facts { margin-top: 48px; display: grid; gap: 18px; }
+  @media (min-width: 860px) { .facts { grid-template-columns: repeat(3, 1fr); } }
+  .fact { background: var(--paper); border: 1px solid var(--line); border-radius: 20px; padding: 26px 24px; }
+  .fact b { display: block; font-size: 34px; font-weight: 800; letter-spacing: -.03em; line-height: 1.05; margin-bottom: 10px; }
+  .fact p { margin: 0; color: var(--muted); font-size: 16px; line-height: 1.5; }
+  .fact a { font-size: 14px; color: var(--muted); }
+  .answer { margin-top: 44px; font-size: clamp(22px, 3vw, 30px); font-weight: 800; letter-spacing: -.02em; line-height: 1.2; max-width: 34ch; }
+  .answer span { background: var(--gold); padding: 0 .2em; border-radius: 6px; }
+  .fine-note { margin-top: 14px; color: var(--muted); font-size: 14px; }
+
   /* Video */
   .video { padding: 96px 0 40px; }
   .frame { margin-top: 44px; aspect-ratio: 16 / 9; border-radius: 24px; overflow: hidden; background: var(--night); position: relative; display: grid; place-items: center; color: var(--cream); text-align: center; }
@@ -291,6 +305,21 @@
         <li>Naira prices from CoinGecko</li>
         <li>Open source</li>
       </ul>
+    </div>
+  </section>
+
+  <section class="problem" id="problem">
+    <div class="wrap">
+      <p class="mono reveal">The problem</p>
+      <h2 class="reveal">Spraying is culture.<br>Naira abuse is a crime.</h2>
+      <p class="lede reveal">At Nigerian parties we spray the celebrant with naira. But throwing notes on the floor, dancing or stepping on them is naira abuse under the Central Bank of Nigeria Act, and the EFCC is arresting people for it.</p>
+      <div class="facts">
+        <div class="fact reveal"><b>6 months</b><p>Minimum prison term, or a fine of at least ₦50,000, or both, under Section 21 of the CBN Act.</p><a href="https://www.cbn.gov.ng/Out/2023/OFISD/CBN%20Press%20Release%20-%20February%202%202023.pdf" target="_blank" rel="noopener">Source: CBN ↗</a></div>
+        <div class="fact reveal"><b>Jailed</b><p>Bobrisky got six months with no option of a fine in 2024, after an EFCC case over naira sprayed at events.</p><a href="https://www.efcc.gov.ng/news-and-information/news-release/9970-lagos-court-jails-bobrisky-six-months-for-naira-abuse" target="_blank" rel="noopener">Source: EFCC ↗</a></div>
+        <div class="fact reveal"><b>20+ convicted</b><p>In 2026, EFCC cases in Delta and Edo ended with more than 20 people convicted for naira abuse at parties.</p><a href="https://pmnewsnigeria.com/2026/07/21/12-jailed-for-spraying-naira-at-warri-party/" target="_blank" rel="noopener">Source: P.M. News ↗</a></div>
+      </div>
+      <p class="answer reveal">Owambe keeps the spraying and <span>drops the paper</span>. Each note is USDC priced in naira, sent straight to the celebrant's wallet. No notes on the floor.</p>
+      <p class="fine-note reveal">Devnet demo with test USDC. Not legal advice.</p>
     </div>
   </section>
 
