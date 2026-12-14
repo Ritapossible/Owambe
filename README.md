@@ -25,7 +25,7 @@ Central Bank of Nigeria Act (Section 21) can send you to prison for at least six
 ₦50,000 ([CBN](https://www.cbn.gov.ng/Out/2023/OFISD/CBN%20Press%20Release%20-%20February%202%202023.pdf)).
 The EFCC is arresting and prosecuting people for it: Bobrisky was jailed for six months in 2024
 ([EFCC](https://www.efcc.gov.ng/news-and-information/news-release/9970-lagos-court-jails-bobrisky-six-months-for-naira-abuse)),
-and in 2026 alone dozens were convicted in Delta and Edo
+and in 2026 more than 20 people were convicted in Delta and Edo
 ([Premium Times](https://www.premiumtimesng.com/regional/south-south-regional/893506-efcc-secures-conviction-of-10-for-naira-abuse.html),
 [P.M. News](https://pmnewsnigeria.com/2026/07/21/12-jailed-for-spraying-naira-at-warri-party/),
 [Sahara Reporters](https://saharareporters.com/2026/10/16/five-men-jailed-spraying-naira-notes-social-events-delta)).
