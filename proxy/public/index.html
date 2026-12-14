@@ -190,7 +190,8 @@
   /* Video */
   .video { padding: 96px 0 40px; }
   .frame { margin-top: 44px; aspect-ratio: 16 / 9; border-radius: 24px; overflow: hidden; background: var(--night); position: relative; display: grid; place-items: center; color: var(--cream); text-align: center; }
-  .frame iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; }
+  .frame iframe, .frame video { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; }
+  .frame video { object-fit: contain; background: #fff; }
   .frame .play { width: 84px; height: 84px; border-radius: 50%; background: var(--gold); display: grid; place-items: center; margin: 0 auto 18px; }
   .frame .play svg { width: 30px; height: 30px; margin-left: 5px; fill: var(--ink); }
   .frame p { margin: 0; color: #C9B8D3; font-size: 16px; padding: 0 20px; }
@@ -388,10 +389,10 @@
       <p class="mono reveal">See it at a party</p>
       <h2 class="reveal">Two phones.<br>One shower of notes.</h2>
       <div class="frame reveal" id="frame">
-        <div>
-          <div class="play" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M6 4l14 8-14 8z"/></svg></div>
-          <p>The demo video is coming soon.</p>
-        </div>
+        <video controls playsinline preload="metadata" poster="/owambe-demo-poster.jpg">
+          <source src="/owambe-demo.mp4" type="video/mp4">
+          <a href="/owambe-demo.mp4">Watch the demo video</a>
+        </video>
       </div>
     </div>
   </section>
