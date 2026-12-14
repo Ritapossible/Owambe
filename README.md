@@ -20,10 +20,11 @@ https://github.com/Ritapossible/Owambe/releases/latest/download/owambe.apk
 
 ## The problem
 
-At Nigerian parties, guests spray the celebrant with naira notes. But spraying naira is against the law: the
+At Nigerian parties, guests spray the celebrant with naira notes. But abusing the naira while spraying,
+throwing notes on the floor, dancing or stepping on them, is against the law: the
 Central Bank of Nigeria Act (Section 21) can send you to prison for at least six months, or fine you at least
 ₦50,000 ([CBN](https://www.cbn.gov.ng/Out/2023/OFISD/CBN%20Press%20Release%20-%20February%202%202023.pdf)).
-The EFCC is arresting and prosecuting people for it: Bobrisky was jailed for six months in 2024
+The EFCC is arresting and prosecuting people for naira abuse at parties: Bobrisky was jailed for six months in 2024
 ([EFCC](https://www.efcc.gov.ng/news-and-information/news-release/9970-lagos-court-jails-bobrisky-six-months-for-naira-abuse)),
 and in 2026 more than 20 people were convicted in Delta and Edo
 ([Premium Times](https://www.premiumtimesng.com/regional/south-south-regional/893506-efcc-secures-conviction-of-10-for-naira-abuse.html),
@@ -31,7 +32,7 @@ and in 2026 more than 20 people were convicted in Delta and Edo
 [Sahara Reporters](https://saharareporters.com/2026/10/16/five-men-jailed-spraying-naira-notes-social-events-delta)).
 
 **Owambe keeps the spraying and drops the paper.** Each note is USDC priced in naira, sent from the guest's
-phone straight to the celebrant's wallet. No naira notes are thrown, stepped on or left on the floor.
+phone straight to the celebrant's wallet, so there are no notes to throw, step on or leave on the floor.
 (A devnet demo with test USDC; not legal advice.)
 
 ## Screenshots
