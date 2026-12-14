@@ -18,29 +18,21 @@ Seeker Connect**, prices from the **CoinGecko API** through our own proxy.
 **Demo video:** [watch it on the Owambe site](https://owambe-proxy.vercel.app/#demo) (1:44, or [download the MP4](https://owambe-proxy.vercel.app/owambe-demo.mp4)) · **APK:**
 https://github.com/Ritapossible/Owambe/releases/latest/download/owambe.apk
 
-## Why: spraying cash can now land you in court
+## The problem
 
-Spraying is how Nigerians celebrate, but in Nigeria, spraying paper naira is an offence. Section 21(3) of the
-Central Bank of Nigeria Act 2007 makes the "spraying of, dancing or matching on the Naira" at social occasions
-an abuse of the currency, punishable by at least six months in prison, a fine of at least ₦50,000, or both
-([CBN](https://www.cbn.gov.ng/Out/2023/OFISD/CBN%20Press%20Release%20-%20February%202%202023.pdf),
-[Dubawa](https://dubawa.org/spraying-of-naira-notes-is-an-offence-punishable-by-imprisonment-in-nigeria/)).
-The CBN says it works with the EFCC and the police to enforce it
-([TheCable](https://www.thecable.ng/?p=596728)), and the EFCC prosecutes it:
+At Nigerian parties, guests spray the celebrant with naira notes. But spraying naira is against the law: the
+Central Bank of Nigeria Act (Section 21) can send you to prison for at least six months, or fine you at least
+₦50,000 ([CBN](https://www.cbn.gov.ng/Out/2023/OFISD/CBN%20Press%20Release%20-%20February%202%202023.pdf)).
+The EFCC is arresting and prosecuting people for it: Bobrisky was jailed for six months in 2024
+([EFCC](https://www.efcc.gov.ng/news-and-information/news-release/9970-lagos-court-jails-bobrisky-six-months-for-naira-abuse)),
+and in 2026 alone dozens were convicted in Delta and Edo
+([Premium Times](https://www.premiumtimesng.com/regional/south-south-regional/893506-efcc-secures-conviction-of-10-for-naira-abuse.html),
+[P.M. News](https://pmnewsnigeria.com/2026/07/21/12-jailed-for-spraying-naira-at-warri-party/),
+[Sahara Reporters](https://saharareporters.com/2026/10/16/five-men-jailed-spraying-naira-notes-social-events-delta)).
 
-- **April 2024:** a Lagos court jailed Bobrisky for six months, with no option of a fine, for spraying naira at
-  events ([EFCC](https://www.efcc.gov.ng/news-and-information/news-release/9970-lagos-court-jails-bobrisky-six-months-for-naira-abuse)).
-- **2025:** courts in Kano convicted a groom for spraying naira at his wedding
-  ([allAfrica](https://allafrica.com/stories/202504080384.html)) and a TikToker for spraying naira at a party
-  ([allAfrica](https://allafrica.com/stories/202505150420.html)).
-- **2026:** EFCC cases in Delta and Edo ended with 10 people convicted in July
-  ([Premium Times](https://www.premiumtimesng.com/regional/south-south-regional/893506-efcc-secures-conviction-of-10-for-naira-abuse.html)),
-  12 jailed over a party in Warri ([P.M. News](https://pmnewsnigeria.com/2026/07/21/12-jailed-for-spraying-naira-at-warri-party/))
-  and five more in Asaba in October ([Sahara Reporters](https://saharareporters.com/2026/10/16/five-men-jailed-spraying-naira-notes-social-events-delta)).
-
-Owambe keeps the gesture and drops the paper. Each "note" is a USDC transfer priced in naira, sent from the
-guest's pouch straight to the celebrant's wallet, so no naira notes are sprayed, danced on or left on the floor.
-(This is a devnet demo with test USDC, and not legal advice.)
+**Owambe keeps the spraying and drops the paper.** Each note is USDC priced in naira, sent from the guest's
+phone straight to the celebrant's wallet. No naira notes are thrown, stepped on or left on the floor.
+(A devnet demo with test USDC; not legal advice.)
 
 ## Screenshots
 
