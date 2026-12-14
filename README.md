@@ -18,6 +18,18 @@ Seeker Connect**, prices from the **CoinGecko API** through our own proxy.
 **Demo video:** [watch it on the Owambe site](https://owambe-proxy.vercel.app/#demo) (1:44, or [download the MP4](https://owambe-proxy.vercel.app/owambe-demo.mp4)) · **APK:**
 https://github.com/Ritapossible/Owambe/releases/latest/download/owambe.apk
 
+## Screenshots
+
+From a real phone on Solana devnet, 13–14 December 2026:
+
+| Connect: Seeker Connect asks which wallet | Wallet connected | Fill the pouch (CoinGecko rate) |
+| --- | --- | --- |
+| ![Seeker Connect wallet choice](docs/screenshots/0-seeker-connect.png) | ![Wallet connected](docs/screenshots/0-wallet-connected.png) | ![Fill the pouch](docs/screenshots/1-fill-pouch.png) |
+
+| One approval, through Seeker Connect | Spraying, no pop-ups | Top up the same pouch |
+| --- | --- | --- |
+| ![Seeker Connect approval](docs/screenshots/2-seeker-connect-approve.png) | ![Spraying](docs/screenshots/3-spraying.png) | ![Top up](docs/screenshots/4-top-up.png) |
+
 ## For judges: check it in 5 minutes
 
 1. **Install** https://github.com/Ritapossible/Owambe/releases/latest/download/owambe.apk on an Android
@@ -213,13 +225,5 @@ Test money: devnet USDC from [Circle's faucet](https://faucet.circle.com) (mint
 | [docs/](docs/) | [Plan](docs/PLAN.md), [architecture](docs/ARCHITECTURE.md), [decisions](docs/DECISIONS.md) |
 
 Everything in this repository was written from 11 December 2026 for the hackathon.
-
-## Screenshots
-
-From a real phone on devnet, 13 December 2026:
-
-| Fill the pouch (CoinGecko rate) | One approval, through Seeker Connect | Spraying, no pop-ups | Top up the same pouch |
-| --- | --- | --- | --- |
-| ![Fill the pouch](docs/screenshots/1-fill-pouch.png) | ![Seeker Connect approval](docs/screenshots/2-seeker-connect-approve.png) | ![Spraying](docs/screenshots/3-spraying.png) | ![Top up](docs/screenshots/4-top-up.png) |
 
 Data by [CoinGecko](https://www.coingecko.com/).
