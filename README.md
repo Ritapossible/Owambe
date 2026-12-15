@@ -180,8 +180,9 @@ Two CoinGecko endpoints, five uses:
 - Built from the official Solana Mobile template (`expo-kit-minimal`, created with
   `npx solana-mobile@latest create`): Expo, React Native and `@solana/kit`.
 - Wallet connection and signing go through **Seeker Connect / Mobile Wallet Adapter**
-  (`@solana-mobile/seeker-connect-react-native`): the celebrant approves *Start the party*, the guest
-  approves the pouch, and both happen in the phone's own wallet app (Seed Vault on Seeker).
+  (`@solana-mobile/seeker-connect-react-native`): both phones connect a wallet, and the guest approves the
+  pouch (and any top-up) in the phone's own wallet app (Seed Vault on Seeker). Starting a party needs no
+  approval.
 - One approval covers a whole night of spraying. The phone key that signs each note is stored in Android's
   Keystore-backed secure storage (`expo-secure-store`), never leaves the phone, and is deleted at the end.
 - The flick uses the phone's accelerometer (`expo-sensors`) with haptic feedback on every note, and the
