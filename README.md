@@ -15,7 +15,7 @@ celebrant receives USDC directly. There is no card, no app balance and no planne
 on Solana **devnet** with test USDC. Native Android (Expo / React Native), wallets through **Solana Mobile
 Seeker Connect**, prices from the **CoinGecko API** through our own proxy.
 
-**Demo video:** [watch it on the Owambe site](https://owambe-proxy.vercel.app/#demo) (1:44, or [download the MP4](https://owambe-proxy.vercel.app/owambe-demo.mp4)) · **APK:**
+**Demo video:** [watch on X](https://x.com/RitaCryptoTips/status/2132716535596667051) (1:44; also on [the Owambe site](https://owambe-proxy.vercel.app/#demo)) · **APK:**
 https://github.com/Ritapossible/Owambe/releases/latest/download/owambe.apk
 
 ## The problem
